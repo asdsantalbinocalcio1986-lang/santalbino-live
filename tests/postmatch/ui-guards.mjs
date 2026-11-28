@@ -28,7 +28,7 @@ assert.match(source, /function convocatiRegiaHtml\(\) \{\s*const socialDrafts = 
   'Rendering the Match Day and convocati editor must restore the social-draft container before reading it.');
 assert.match(source, /case 'regenerateConvocatiText': \{ ensureSocialDrafts\(\)\.convocati = buildConvocatiText\(\);/,
   'Regenerating the convocati text must initialize the draft container before assigning the generated text.');
-assert.match(source, /case 'regenerateMatchDayText': \{ ensureSocialDrafts\(\)\.matchDay = buildMatchDayText\(\);/
+assert.match(source, /case 'regenerateMatchDayText': \{ ensureSocialDrafts\(\)\.matchDay = buildMatchDayText\(\);/,
   'Regenerating the Match Day text must initialize the draft container before assigning the generated text.');
 assert.match(source, /if \(TEST_MODE\) \{ toast\('Condivisione esterna disattivata in modalità prova\.'\); break; \}/,
   'Test mode must not allow external sharing');
