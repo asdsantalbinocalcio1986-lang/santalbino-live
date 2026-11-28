@@ -410,6 +410,30 @@ begin
      or (select status from public.santalbino_editorial_posts where logical_key = 'worker:expired-match-day') <> 'expired' then
     raise exception 'Expired pre-match content was not blocked and transitioned to expired';
   end if;
+
+  -- Partial deliveries may still expire at their content-specific deadline.
+  -- This regression protects the queue expiry sweep and post-state guard.
+  insert into public.santalbino_editorial_posts (
+    logical_key, content_type, revision, status, caption, asset_path, asset_sha256,
+    platforms, snapshot, expires_at, created_by, approved_by, approved_at
+  ) values (
+    'worker:expired-partial', 'custom', 1, 'partial', 'Scadenza contenuto parziale',
+    'social-editorial/test/expired-partial.jpg', repeat('7', 64), '{"facebook":true,"instagram":true}'::jsonb,
+    '{"kind":"expired-partial"}'::jsonb, now() - interval '1 minute',
+    '11111111-1111-4111-8111-111111111111'::uuid,
+    '11111111-1111-4111-8111-111111111111'::uuid, now()
+  ) returning id into v_post_id;
+  insert into public.santalbino_editorial_deliveries
+    (post_id, platform, status, external_post_id, published_at)
+  values
+    (v_post_id, 'facebook', 'published', 'mock-expired-partial-fb', now()),
+    (v_post_id, 'instagram', 'failed', null, null);
+  v_expiry_claims := public.claim_santalbino_editorial_queue(5, false);
+  if jsonb_array_length(v_expiry_claims) <> 0
+     or (select status from public.santalbino_editorial_posts where id = v_post_id) <> 'expired' then
+    raise exception 'Expired partial editorial content was not transitioned to expired';
+  end if;
+
 end
 $worker_tests$;
 
