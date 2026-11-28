@@ -1,6 +1,6 @@
 # SANTA Live — social editorial queue, worker and activation boundary
 
-**Status:** implementation proposal on a feature branch, validated only in isolated CI. The SQL is still under `supabase/proposals/`; no hosted migration, Edge Function deployment, cron job, secret, Meta account or social publication has been changed.
+**Status (2026-11-28):** the authenticated Editoriale UI, queue SQL proposal and worker source are present in `main` (the integration was merged through PR #121). The hosted backend is still inactive: the SQL remains under `supabase/proposals/`, the Edge Function is not deployed, and no editorial cron job or Vault secret has been configured. No Meta publication has been made by this rollout.
 
 ## Scope
 
@@ -41,7 +41,8 @@ No values have been set. Do not enable either flag until the user explicitly aut
 
 - No Edge Function deployment and no hosted SQL migration.
 - No `pg_cron` / `pg_net` schedule or Vault secrets. Scheduling is deliberately postponed until worker validation and user authorization; the existing `santalbino-publish-scheduled-content` job remains dedicated to the public live page.
-- No admin UI connected to these RPCs yet: revision history, approval, scheduled state, edit/cancel before claim and per-platform delivery history remain to be wired.
+- The authenticated `Editoriale` tab in `regia.html` is connected to the proposed RPCs: it saves immutable drafts, shows revision and per-platform delivery states, supports approval/scheduling in Europe/Rome, cancellation before claim and audited reconciliation of unknown outcomes. These controls remain unusable against hosted production until the schema, private Storage bucket and worker dependencies are activated.
+- There is no separate browser-side `Pubblica ora` action. Approving without a date places the post in the due queue; the worker publishes it only after the server-side dispatcher and scheduler are deployed and explicitly enabled. The browser never calls Meta directly.
 - No multi-club tenancy model. `logical_key` is currently scoped to the single SANTA Live installation.
 - No real Meta calls in CI; worker tests inject mocked Graph transport.
 
