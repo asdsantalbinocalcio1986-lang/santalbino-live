@@ -131,9 +131,6 @@ async function main() {
     body: { season_key:'2026', player_key:'unauthorized-player', player_name:'Unauthorized', yellow_delta:9 },
     expected: [401,403]
   });
-  await request(statsPath + '?season_key=eq.2026&player_key=eq.ci-player', {
-    method: 'DELETE', token: service, key: service, expected: [204]
-  });
 
   // The social publication log is readable only by the registered SANTA Live admin.
   const socialRlsEventId = `publisher-rls-${randomUUID()}`;
