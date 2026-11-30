@@ -76,8 +76,11 @@ Deno.serve(async(req:Request)=>{
   let body:Record<string,unknown>;
   try{const parsed=await req.json();if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return json({error:"Richiesta non valida."},400);body=parsed as Record<string,unknown>}
   catch{return json({error:"JSON non valido."},400)}
+  const action=String(body.action||"");
+  const origin=req.headers.get("origin")||"";
+  if(["subscribe","unsubscribe","public-key"].includes(action) && origin!=="https://asdsantalbinocalcio1986-lang.github.io") return json({error:"Origine non autorizzata."},403);
   try{
-    switch(String(body.action||"")){
+    switch(action){
       case "public-key":{
         const publicKey=Deno.env.get("PUSH_VAPID_PUBLIC_KEY")||"";
         return publicKey?json({publicKey}):json({error:"Servizio notifiche non ancora configurato."},503);
