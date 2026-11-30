@@ -243,7 +243,7 @@ assert.match(regia, /santalbino_player_stat_adjustments/, 'La sezione deve legge
 assert.match(playerStatsMigration, /enable row level security/i, 'La tabella delle rettifiche statistiche deve avere RLS attivo.');
 assert.match(playerStatsMigration, /public\.is_santalbino_admin\(\)/i, 'Solo l’amministratore Sant’Albino può modificare le rettifiche.');
 assert.match(playerStatsMigration, /grant select on table public\.santalbino_player_stat_adjustments to anon, authenticated/i, 'Il riepilogo statistiche deve essere leggibile anche dal pubblico.');
-assert.match(regia, /\['rosa','Statistiche rosa'\]/, 'La Regia deve avere una scheda dedicata alle statistiche della rosa.');
+assert.match(regia, /\['rosa',\s*'Statistiche rosa'\]/, 'La Regia deve avere una scheda dedicata alle statistiche della rosa.');
 assert.match(regia, /\['rosa','Rosa'\]/, 'La pagina pubblica deve avere una scheda per le statistiche pre-partita.');
 
 console.log('Validazione Sant’Albino Live superata: ' + checked + ' script inline, JSON iniziale, RPC MVP/salvataggio e migrazione SQL.');
