@@ -15,6 +15,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 const workflow = fs.readFileSync('.github/workflows/pages.yml', 'utf8');
 const socialFunction = fs.readFileSync('supabase/functions/santalive-social-publish/index.ts', 'utf8');
 const socialMigration = fs.readFileSync('supabase/migrations/20261123160000_santalbino_social_publications.sql', 'utf8');
+const playerStatsMigration = fs.readFileSync('supabase/migrations/20261130074800_santalbino_player_stats.sql', 'utf8');
 
 for (const file of ['home.html', 'preview.html']) {
   const page = fs.readFileSync(file, 'utf8');
@@ -229,5 +230,20 @@ assert.match(regia, /function beginSponsorGraphicForOutput\(\)[\s\S]*?reuseSpons
 assert.match(regia, /reuseSponsorGraphicOnce = true/, 'L’anteprima editor deve conservare la selezione per la generazione finale.');
 assert.doesNotMatch(regia, /if\(!activeSponsorGraphicUrl\)\{const list=.*Math\.random\(\).*\}/, 'Il renderer non deve effettuare una seconda estrazione casuale non controllata.');
 assert.match(regia, /if \(style\.sponsor === false\) return canvas;/, 'La disattivazione sponsor nell’editor deve essere rispettata.');
+
+// Statistiche stagionali Sant'Albino: conteggio da archivio e rettifiche persistenti.
+assert.match(regia, /function clubSeasonStats\(seasonKey, applyAdjustments = true\)/, 'Le statistiche stagionali devono derivare dalle partite archiviate.');
+assert.match(regia, /function playerStatsHtml\(editable = false\)/, 'La sezione statistiche rosa deve avere un renderer pubblico e uno modificabile in Regia.');
+assert.match(regia, /ev\.type === 'sub' && ev\.team === side && ev\.inn/, 'Le presenze da subentrato devono contare solo chi entra effettivamente.');
+assert.match(regia, /if \(ev\.kind === 'doppio'\) p\.yellow\+\+/, 'La doppia ammonizione deve incrementare anche il conteggio dei gialli.');
+assert.match(regia, /savePlayerStatOverride/, 'La Regia deve consentire la rettifica delle statistiche individuali.');
+assert.match(regia, /saveTeamStatOverride/, 'La Regia deve consentire la rettifica dei gol e assist di squadra.');
+assert.match(regia, /player_key === '__team__'/, 'Il riepilogo di squadra deve avere rettifiche distinte da quelle individuali.');
+assert.match(regia, /santalbino_player_stat_adjustments/, 'La sezione deve leggere e salvare le rettifiche persistenti.');
+assert.match(playerStatsMigration, /enable row level security/i, 'La tabella delle rettifiche statistiche deve avere RLS attivo.');
+assert.match(playerStatsMigration, /public\.is_santalbino_admin\(\)/i, 'Solo l’amministratore Sant’Albino può modificare le rettifiche.');
+assert.match(playerStatsMigration, /grant select on table public\.santalbino_player_stat_adjustments to anon, authenticated/i, 'Il riepilogo statistiche deve essere leggibile anche dal pubblico.');
+assert.match(regia, /\['rosa','Statistiche rosa'\]/, 'La Regia deve avere una scheda dedicata alle statistiche della rosa.');
+assert.match(regia, /\['rosa','Rosa'\]/, 'La pagina pubblica deve avere una scheda per le statistiche pre-partita.');
 
 console.log('Validazione Sant’Albino Live superata: ' + checked + ' script inline, JSON iniziale, RPC MVP/salvataggio e migrazione SQL.');
