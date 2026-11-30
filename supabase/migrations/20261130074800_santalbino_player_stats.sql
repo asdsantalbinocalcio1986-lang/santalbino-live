@@ -43,3 +43,5 @@ create policy "Only SantAlbino admin can update season statistics adjustments"
 
 grant select on table public.santalbino_player_stat_adjustments to anon, authenticated;
 grant insert, update on table public.santalbino_player_stat_adjustments to authenticated;
+
+notify pgrst, 'reload schema';
