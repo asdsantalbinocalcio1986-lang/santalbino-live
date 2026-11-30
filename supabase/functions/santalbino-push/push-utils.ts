@@ -40,6 +40,9 @@ export function buildPushMessage(row: PushPayload, publicBaseUrl: string) {
       if (change) details.push(change);
     } else if (player) details.push(player);
     if (event.kind === "autogol") details.push("autogol");
+    if (type === "red" && event.kind === "doppio") details.push("doppia ammonizione");
+    if (type === "note" && event.note) details.push(clean(event.note,130));
+    if (type === "kickoff") details.push([clean(match.home,60),clean(match.away,60)].filter(Boolean).join(" vs "));
     if (team) details.push(team);
     body = details.join(" · ") || "La cronaca della partita è stata aggiornata.";
   }
