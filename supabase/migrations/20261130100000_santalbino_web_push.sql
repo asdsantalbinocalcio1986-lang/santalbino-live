@@ -57,8 +57,8 @@ begin
       if coalesce(v_event->>'id', '') <> ''
          and coalesce(v_event->>'type', '') <> 'mvp'
          and not exists (
-           select 1 from jsonb_array_elements(coalesce(old.state->'events', '[]'::jsonb)) previous_event
-           where previous_event->>'id' = v_event->>'id'
+           select 1 from jsonb_array_elements(coalesce(old.state->'events', '[]'::jsonb)) as previous_event(value)
+           where previous_event.value->>'id' = v_event->>'id'
          ) then
         insert into public.santalbino_push_outbox(dedupe_key,match_id,kind,payload)
         values (
