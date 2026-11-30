@@ -47,6 +47,7 @@ declare
   v_old_rosters jsonb;
   v_new_rosters jsonb;
   v_convocati text;
+  v_publication_version text;
   v_dispatch_needed boolean := false;
 begin
   v_match_id := coalesce(nullif(new.state #>> '{match,pollId}', ''), 'live-match');
@@ -72,12 +73,13 @@ begin
 
   v_old_publication := coalesce(old.state #> '{publication,published}', '{}'::jsonb);
   v_new_publication := coalesce(new.state #> '{publication,published}', '{}'::jsonb);
+  v_publication_version := coalesce(nullif(new.state #>> '{publication,publishedAt}', ''), md5(v_new_publication::text));
   v_convocati := coalesce(v_new_publication->>'convocati', '');
   if length(btrim(v_convocati)) > 0
      and v_convocati is distinct from coalesce(v_old_publication->>'convocati', '') then
     insert into public.santalbino_push_outbox(dedupe_key,match_id,kind,payload)
     values (
-      'convocati:' || v_match_id || ':' || md5(v_convocati), v_match_id, 'convocati',
+      'convocati:' || v_match_id || ':' || v_publication_version || ':' || md5(v_convocati), v_match_id, 'convocati',
       jsonb_build_object('match',v_match,'path','index.html?view=live&pushTab=cron#convocati')
     ) on conflict (dedupe_key) do nothing;
     if found then v_dispatch_needed := true; end if;
@@ -90,7 +92,7 @@ begin
        or length(btrim(coalesce(v_new_rosters->>'away',''))) > 0) then
     insert into public.santalbino_push_outbox(dedupe_key,match_id,kind,payload)
     values (
-      'formazioni:' || v_match_id || ':' || md5(v_new_rosters::text), v_match_id, 'formazioni',
+      'formazioni:' || v_match_id || ':' || v_publication_version || ':' || md5(v_new_rosters::text), v_match_id, 'formazioni',
       jsonb_build_object('match',v_match,'path','index.html?view=live&pushTab=form#formazioni')
     ) on conflict (dedupe_key) do nothing;
     if found then v_dispatch_needed := true; end if;
