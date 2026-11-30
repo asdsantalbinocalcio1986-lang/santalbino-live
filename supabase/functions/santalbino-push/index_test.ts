@@ -1,12 +1,12 @@
-import { assertEquals, assertFalse, assertTrue } from "jsr:@std/assert@1.0.14";
+import { assertEquals } from "jsr:@std/assert@1.0.14";
 import { buildPushMessage, isAllowedPushEndpoint } from "./push-utils.ts";
 Deno.test("accepts HTTPS push service endpoints and rejects arbitrary hosts",()=>{
-  assertTrue(isAllowedPushEndpoint("https://fcm.googleapis.com/fcm/send/x"));
-  assertTrue(isAllowedPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/x"));
-  assertTrue(isAllowedPushEndpoint("https://web.push.apple.com/x"));
-  assertFalse(isAllowedPushEndpoint("http://fcm.googleapis.com/x"));
-  assertFalse(isAllowedPushEndpoint("https://127.0.0.1/admin"));
-  assertFalse(isAllowedPushEndpoint("https://attacker.example/push"));
+  assertEquals(isAllowedPushEndpoint("https://fcm.googleapis.com/fcm/send/x"),true);
+  assertEquals(isAllowedPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/x"),true);
+  assertEquals(isAllowedPushEndpoint("https://web.push.apple.com/x"),true);
+  assertEquals(isAllowedPushEndpoint("http://fcm.googleapis.com/x"),false);
+  assertEquals(isAllowedPushEndpoint("https://127.0.0.1/admin"),false);
+  assertEquals(isAllowedPushEndpoint("https://attacker.example/push"),false);
 });
 Deno.test("formats event messages and deep links",()=>{
   const m=buildPushMessage({id:"row-1",kind:"event",payload:{event:{id:"e1",type:"goal",player:"Rossi",team:"home",min:"34"},match:{home:"ASD Sant'Albino Terme"},path:"index.html?view=live&pushTab=cron"}},"https://example.github.io/santa/");
