@@ -1854,7 +1854,7 @@ function archiveOurSide(row, state) {
 }
 
 function playerStatKey(value) {
-  return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('it').replace(/[^a-z0-9]/g, '');
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it').replace(/[^a-z0-9]/g, '');
 }
 async function loadPlayerStatAdjustments() {
   if (TEST_MODE || !db) return;
@@ -1960,7 +1960,7 @@ function playerStatsHtml(editable = false) {
 async function savePlayerStatOverride(button) {
   if (!CAN_EDIT || TEST_MODE || !db) { toast('Modifica disponibile solo nella Regia ufficiale'); return; }
   const season = String(button.dataset.season || ''), key = String(button.dataset.playerKey || '');
-  if (!/^\\d{4}$/.test(season) || !key || key === '__team__') { toast('Giocatore o stagione non validi'); return; }
+  if (!/^\d{4}$/.test(season) || !key || key === '__team__') { toast('Giocatore o stagione non validi'); return; }
   const base = clubSeasonStats(season, false), player = base.players.find(p => p.key === key);
   if (!player) { toast('Giocatore non trovato nei dati stagionali'); return; }
   const fields = { starts:'starts_delta', substitutes:'sub_appearances_delta', yellow:'yellow_delta', red:'red_delta' };
@@ -1978,7 +1978,7 @@ async function savePlayerStatOverride(button) {
 async function saveTeamStatOverride(button) {
   if (!CAN_EDIT || TEST_MODE || !db) { toast('Modifica disponibile solo nella Regia ufficiale'); return; }
   const season = String(button.dataset.season || '');
-  if (!/^\\d{4}$/.test(season)) { toast('Stagione non valida'); return; }
+  if (!/^\d{4}$/.test(season)) { toast('Stagione non valida'); return; }
   const base = clubSeasonStats(season, false);
   const goals = Number($('[data-team-stat="goals"]')?.value), assists = Number($('[data-team-stat="assists"]')?.value);
   if (![goals,assists].every(v => Number.isInteger(v) && v >= 0)) { toast('Inserisci valori interi non negativi'); return; }
