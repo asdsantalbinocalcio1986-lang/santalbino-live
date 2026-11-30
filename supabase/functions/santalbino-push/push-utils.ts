@@ -45,7 +45,6 @@ export function buildPushMessage(row: PushPayload, publicBaseUrl: string) {
   }
   const path = clean(payload.path,240) || "home.html";
   const url = new URL(path,publicBaseUrl).toString();
-  const event = payload.event && typeof payload.event === "object" ? payload.event as Record<string,unknown> : {};
   const id = clean(row.id,80) || clean(event.id,80) || crypto.randomUUID();
   return { title, body, url, tag:"santalive-"+id, timestamp:Date.now() };
 }
