@@ -1,7 +1,6 @@
 -- Web Push per SANTA Live: sottoscrizioni private, outbox idempotente e dispatcher.
 -- Nessuna notifica viene inviata durante l'installazione della migrazione.
-create schema if not exists extensions;
-create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_net;
 
 create table if not exists public.santalbino_push_subscriptions (
   endpoint text primary key check (length(endpoint) between 1 and 2048),
