@@ -48,6 +48,8 @@ assert.doesNotMatch(html, /function reportHtml\(|data-tab="report"|\['report',\s
 assert.doesNotMatch(regia, /function reportHtml\(|data-tab="report"|\['report',\s*'Resoconto'\]/, 'La modalità pubblica della regia non deve avere la scheda Resoconto');
 assert.doesNotMatch(html, /<textarea id="matchReport"/, 'La pagina pubblica non deve contenere un editor di resoconto');
 assert.match(regia, /if \(S\.clock\?\.phase === 'ft' \|\| voteInfo\(\)\.state !== 'none'\) tabs\.push\(\['mvp', 'MVP'\]\)/, 'La modalità pubblica della regia deve mostrare MVP a fine partita');
+assert.match(regia, /function mvpRegiaHtml\(\)[\s\S]*?Cronaca in stile giornalistico[\s\S]*?buildMatchReport\(\)[\s\S]*?data-a="copyreport"/, 'La Regia deve ripristinare l’anteprima e la copia della cronaca giornalistica dopo il fischio finale');
+assert.doesNotMatch(html, /journalisticReportPreview|Cronaca in stile giornalistico/, 'La cronaca redazionale deve restare privata nella Regia');
 for (const [file, source] of [['index.html', html], ['regia.html', regia]]) {
   assert.match(source, /S\.clock\?\.finishedAt/, 'Il timer MVP deve avere un timestamp persistente in ' + file);
   assert.match(source, /c\.finishedAt = Date\.now\(\); addPhase\('fulltime'/, 'Il fischio finale deve salvare il timestamp in ' + file);

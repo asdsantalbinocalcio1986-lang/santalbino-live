@@ -4118,7 +4118,12 @@ function mvpRegiaHtml() {
     <div class="row2 stack"><label class="btn sm" style="cursor:pointer">${S.mvp.tpl ? 'Cambia immagine' : 'Carica immagine'}<input type="file" accept="image/*" data-mvptpl hidden></label>${S.mvp.tpl ? '<button class="btn sm danger" data-a="rmmvptpl">Togli</button>' : ''}</div>
     ${S.mvp.tpl ? `<label class="check" style="margin-top:6px"><input type="checkbox" data-mvpraw ${S.mvp.raw ? 'checked' : ''}> Solo immagine, senza dati sopra</label>` : ''}</div>
   <div class="card"><h2>Proclama</h2>${C.length ? `<label class="f"><span>Migliore in campo</span><select id="m-win">${sorted.map(c => `<option value="${esc(c.key)}">${esc(c.num)} ${esc(c.name)} (${esc(teamName(c.side))}) · ${tally(c.key)} voti</option>`).join('')}</select></label>
-    <button class="btn primary block" data-a="proclaim" ${vi.state === 'none' || vi.state === 'open' ? 'disabled' : ''}>${vi.state === 'done' ? 'Cambia MVP e rifai l’immagine' : 'Proclama MVP e crea l’immagine'}</button>` : '<p class="muted" style="margin:0">Servono le formazioni.</p>'}</div>`;
+    <button class="btn primary block" data-a="proclaim" ${vi.state === 'none' || vi.state === 'open' ? 'disabled' : ''}>${vi.state === 'done' ? 'Cambia MVP e rifai l’immagine' : 'Proclama MVP e crea l’immagine'}</button>` : '<p class="muted" style="margin:0">Servono le formazioni.</p>'}</div>
+  ${S.clock?.phase === 'ft' ? `<div class="card"><h2>Cronaca in stile giornalistico</h2>
+    <p class="small muted" style="margin-top:0">Resoconto generato dagli eventi registrati, con sviluppo della gara diviso tra primo tempo e ripresa. Il testo resta nella Regia e non viene pubblicato automaticamente.</p>
+    <textarea id="journalisticReportPreview" rows="16" readonly aria-label="Anteprima della cronaca giornalistica" style="width:100%;resize:vertical;white-space:pre-wrap">${esc(buildMatchReport())}</textarea>
+    <button class="btn primary block" data-a="copyreport">Copia cronaca giornalistica</button>
+  </div>` : ''}`;
 }
 function proclaim() {
   const key = $('#m-win').value, side = key.split('|')[0], name = key.split('|').slice(1).join('|'), n = mvpVoteCounts[key] || S.mvp.votes[key] || 0;
