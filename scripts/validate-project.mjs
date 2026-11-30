@@ -235,7 +235,7 @@ assert.match(regia, /if \(style\.sponsor === false\) return canvas;/, 'La disatt
 assert.match(regia, /function clubSeasonStats\(seasonKey, applyAdjustments = true\)/, 'Le statistiche stagionali devono derivare dalle partite archiviate.');
 assert.match(regia, /function playerStatsHtml\(editable = false\)/, 'La sezione statistiche rosa deve avere un renderer pubblico e uno modificabile in Regia.');
 assert.match(regia, /ev\.type === 'sub' && ev\.team === side && ev\.inn/, 'Le presenze da subentrato devono contare solo chi entra effettivamente.');
-assert.match(regia, /if \(ev\.kind === 'doppio'\) p\.yellow\+\+/, 'La doppia ammonizione deve incrementare anche il conteggio dei gialli.');
+assert.match(regia, /if \(ev\.kind === 'doppio'\) \{ const booked = events\.filter[\s\S]*?p\.yellow \+= Math\.max\(0, 2 - booked\); \}/, 'La doppia ammonizione deve portare il conteggio dei gialli a due senza duplicare la prima ammonizione.');
 assert.match(regia, /savePlayerStatOverride/, 'La Regia deve consentire la rettifica delle statistiche individuali.');
 assert.match(regia, /saveTeamStatOverride/, 'La Regia deve consentire la rettifica dei gol e assist di squadra.');
 assert.match(regia, /player_key === '__team__'/, 'Il riepilogo di squadra deve avere rettifiche distinte da quelle individuali.');
