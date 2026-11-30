@@ -103,7 +103,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 revoke all on function public.queue_santalbino_push_notifications() from public, anon, authenticated;
 drop trigger if exists santalbino_queue_push_notifications on public.live_state;
 create trigger santalbino_queue_push_notifications
