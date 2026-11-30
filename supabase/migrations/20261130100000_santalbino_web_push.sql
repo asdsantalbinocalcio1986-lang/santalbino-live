@@ -47,6 +47,7 @@ declare
   v_old_rosters jsonb;
   v_new_rosters jsonb;
   v_convocati text;
+  v_dispatch_needed boolean := false;
 begin
   v_match_id := coalesce(nullif(new.state #>> '{match,pollId}', ''), 'live-match');
   v_match := coalesce(new.state->'match', '{}'::jsonb);
@@ -65,6 +66,7 @@ begin
           'event:' || v_match_id || ':' || (v_event->>'id'), v_match_id, 'event',
           jsonb_build_object('event',v_event,'match',v_match,'path','index.html?view=live&pushTab=cron')
         ) on conflict (dedupe_key) do nothing;
+        if found then v_dispatch_needed := true; end if;
       end if;
     end loop;
   end if;
@@ -79,6 +81,7 @@ begin
       'convocati:' || v_match_id || ':' || md5(v_convocati), v_match_id, 'convocati',
       jsonb_build_object('match',v_match,'path','index.html?view=live&pushTab=cron#convocati')
     ) on conflict (dedupe_key) do nothing;
+    if found then v_dispatch_needed := true; end if;
   end if;
 
   v_old_rosters := coalesce(v_old_publication->'rosters', '{}'::jsonb);
@@ -91,10 +94,13 @@ begin
       'formazioni:' || v_match_id || ':' || md5(v_new_rosters::text), v_match_id, 'formazioni',
       jsonb_build_object('match',v_match,'path','index.html?view=live&pushTab=form#formazioni')
     ) on conflict (dedupe_key) do nothing;
+    if found then v_dispatch_needed := true; end if;
   end if;
 
   -- Invio immediato dopo il commit; il job cron resta come recupero dei tentativi pendenti.
-  perform public.dispatch_santalbino_push_outbox();
+  if v_dispatch_needed then
+    perform public.dispatch_santalbino_push_outbox();
+  end if;
   return new;
 end;
 $;
