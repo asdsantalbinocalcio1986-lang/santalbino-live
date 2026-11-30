@@ -103,6 +103,7 @@ async function main() {
   // Exercise the additive social publisher schema only on this disposable local stack.
   psql(`${migrationRoot}/20261123160000_santalbino_social_publications.sql`, true);
   psql(`${migrationRoot}/20261125120000_santalbino_social_publisher_claims.sql`, true);
+  psql(`${migrationRoot}/20261130074800_santalbino_player_stats.sql`, true);
   psql('tests/social-publisher/claims.sql', true);
   psql('supabase/proposals/social_editorial_queue.sql', true);
   execFileSync('node', ['tests/social-publisher/claim-concurrency.mjs'], {
@@ -111,6 +112,25 @@ async function main() {
   });
   const adminToken = await signIn(adminEmail);
   const nonAdminToken = await signIn(nonAdminEmail);
+
+  // Season player statistics: public read, administrator-only writes.
+  const statsPath = '/rest/v1/santalbino_player_stat_adjustments';
+  await request(statsPath, {
+    method: 'POST', token: adminToken,
+    body: { season_key:'2026', player_key:'ci-player', player_name:'CI Player', starts_delta:1 },
+    expected: [201]
+  });
+  await request(statsPath + '?season_key=eq.2026&player_key=eq.ci-player', {
+    method: 'PATCH', token: adminToken, body: { starts_delta:2 }, expected: [204]
+  });
+  const publicStats = await request(statsPath + '?select=season_key,player_key,starts_delta&season_key=eq.2026&player_key=eq.ci-player');
+  assert.equal(publicStats.data?.length, 1, 'The public pre-match statistics must be readable.');
+  assert.equal(Number(publicStats.data?.[0]?.starts_delta), 2, 'The administrator must be able to correct a player statistic.');
+  await request(statsPath, {
+    method: 'POST', token: nonAdminToken,
+    body: { season_key:'2026', player_key:'unauthorized-player', player_name:'Unauthorized', yellow_delta:9 },
+    expected: [401,403]
+  });
 
   // The social publication log is readable only by the registered SANTA Live admin.
   const socialRlsEventId = `publisher-rls-${randomUUID()}`;
