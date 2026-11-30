@@ -252,3 +252,32 @@ Deno.test("an already PUBLISHED Instagram container is never republished", () =>
     throw new Error("PUBLISHED container must require reconciliation");
   }
 });
+
+
+Deno.test("Graph POST preserves safe Meta error diagnostics for a Facebook 403", async () => {
+  const token = "mock-secret-token";
+  const fakeFetch: typeof fetch = async (_input, init) => {
+    const authorization = new Headers(init?.headers).get("authorization") || "";
+    if (authorization !== `Bearer ${token}`) throw new Error("Missing test authorization");
+    return new Response(JSON.stringify({
+      error: {
+        message: "Unsupported post request",
+        type: "OAuthException",
+        code: 200,
+        error_subcode: 123,
+        fbtrace_id: "TRACE-123",
+      },
+    }), { status: 403, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    await graphPost("mock/photos", { caption: "test", access_token: token }, fakeFetch);
+    throw new Error("Expected Meta to reject the mocked Facebook request");
+  } catch (error) {
+    const message = safeError(error, token);
+    if (classifyMetaFailure(error) !== "failed") throw new Error("403 must remain a permanent rejection");
+    for (const detail of ["Unsupported post request", "OAuthException", "code=200", "subcode=123", "TRACE-123"]) {
+      if (!message.includes(detail)) throw new Error(`Missing diagnostic detail: ${detail}`);
+    }
+    if (message.includes(token)) throw new Error("Meta diagnostic leaked the access token");
+  }
+});

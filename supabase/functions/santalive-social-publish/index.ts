@@ -24,6 +24,22 @@ export function safeError(error: unknown, token?: string) {
 
 export type MetaFailureOutcome = "unknown" | "failed_retryable" | "failed";
 
+export function metaErrorSummary(error: unknown, token?: string): string {
+  const payload = error && typeof error === "object"
+    ? error as Record<string, unknown>
+    : {};
+  const message = typeof payload.message === "string"
+    ? safeError(new Error(payload.message), token)
+    : "";
+  const details = [
+    typeof payload.type === "string" ? `type=${payload.type}` : "",
+    payload.code !== undefined ? `code=${String(payload.code)}` : "",
+    payload.error_subcode !== undefined ? `subcode=${String(payload.error_subcode)}` : "",
+    typeof payload.fbtrace_id === "string" ? `fbtrace_id=${payload.fbtrace_id}` : "",
+  ].filter(Boolean);
+  return [message, ...details].filter(Boolean).join(" | ").slice(0, 240);
+}
+
 export class MetaRequestError extends Error {
   constructor(message: string, readonly outcome: MetaFailureOutcome) {
     super(message);
@@ -70,7 +86,7 @@ function graphAuth(params: Record<string, string>) {
   const token = safeParams.access_token || "";
   delete safeParams.access_token;
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-  return { params: safeParams, headers };
+  return { params: safeParams, headers, token };
 }
 
 export async function graphGet(path: string, params: Record<string, string>, fetcher: typeof fetch = fetch) {
@@ -90,7 +106,7 @@ export async function graphGet(path: string, params: Record<string, string>, fet
   if (!data) throw new MetaRequestError("Risposta Meta non leggibile durante la lettura", "failed_retryable");
   if (!response.ok || data.error) {
     throw new MetaRequestError(
-      `Lettura Meta HTTP ${response.status}`,
+      `Lettura Meta HTTP ${response.status}: ${metaErrorSummary(data.error, auth.token) || "errore senza dettagli"}`,
       classifyMetaApiError(data.error, response.status, false),
     );
   }
@@ -122,10 +138,10 @@ export async function graphPost(path: string, params: Record<string, string>, fe
     const outcome = classifyMetaApiError(data.error, response.status, true);
     throw new MetaRequestError(
       outcome === "unknown"
-        ? `Meta Graph API HTTP ${response.status}: esito non determinabile`
+        ? `Meta Graph API HTTP ${response.status}: esito non determinabile (${metaErrorSummary(data.error, auth.token) || "nessun dettaglio Meta"})`
         : outcome === "failed"
-          ? `Meta Graph API HTTP ${response.status}: richiesta rifiutata in modo permanente`
-          : `Meta Graph API HTTP ${response.status}: rifiuto temporaneo`,
+          ? `Meta Graph API HTTP ${response.status}: richiesta rifiutata in modo permanente (${metaErrorSummary(data.error, auth.token) || "nessun dettaglio Meta"})`
+          : `Meta Graph API HTTP ${response.status}: rifiuto temporaneo (${metaErrorSummary(data.error, auth.token) || "nessun dettaglio Meta"})`,
       outcome,
     );
   }
@@ -264,6 +280,11 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
       return json({ error: "Immagine superiore al limite di 8 MB" }, 400);
     }
 
+    const publishStartedAt = Date.now();
+    let facebookDurationMs: number | null = null;
+    let instagramDurationMs: number | null = null;
+    let instagramPollAttempts = 0;
+
     const { data: claim, error: claimError } = await adminClient.rpc(
       "claim_santalbino_social_publication",
       {
@@ -332,6 +353,7 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
     };
 
     if (platforms.facebook && facebookStatus !== "published") {
+      const platformStartedAt = Date.now();
       try {
         const result = await graphPost(`${pageId}/photos`, {
           url: imageUrl,
@@ -347,9 +369,11 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
         facebookError = safeError(error, pageToken);
       }
       await persist();
+      facebookDurationMs = Date.now() - platformStartedAt;
     }
 
     if (platforms.instagram && instagramStatus !== "published") {
+      const platformStartedAt = Date.now();
       try {
         if (!instagramContainerId) {
           const container = await graphPost(`${instagramId}/media`, {
@@ -363,6 +387,7 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
         }
         let ready = false;
         for (let attempt = 0; attempt < 8; attempt++) {
+          instagramPollAttempts++;
           const state = await graphGet(instagramContainerId, { fields: "status_code", access_token: pageToken });
           const containerStatus = classifyInstagramContainerStatus(state.status_code);
           if (containerStatus === "retry_new") {
@@ -394,6 +419,7 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
         instagramError = safeError(error, pageToken);
       }
       await persist();
+      instagramDurationMs = Date.now() - platformStartedAt;
     }
 
     const allPublished = (!platforms.facebook || facebookStatus === "published") &&
@@ -411,6 +437,16 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
       updated_at: new Date().toISOString(),
     }).eq("id", row.id).eq("claim_token", claimToken).select("id").maybeSingle();
     if (finalError || !finalized) return json({ error: "Registro finale non aggiornato: esito da riconciliare su Meta prima di riprovare" }, 500);
+
+    console.info("SANTA Live social publish metrics", JSON.stringify({
+      eventType,
+      facebookDurationMs,
+      instagramDurationMs,
+      instagramPollAttempts,
+      totalDurationMs: Date.now() - publishStartedAt,
+      facebookStatus,
+      instagramStatus,
+    }));
 
     return json({
       status: overallStatus,
