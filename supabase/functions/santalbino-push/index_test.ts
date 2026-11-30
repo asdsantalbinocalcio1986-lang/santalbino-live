@@ -15,6 +15,11 @@ Deno.test("formats event messages and deep links",()=>{
   assertEquals(m.url,"https://example.github.io/santa/index.html?view=live&pushTab=cron");
   assertEquals(m.tag,"santalive-row-1");
 });
+Deno.test("formats the MVP announcement as a match event",()=>{
+  const m=buildPushMessage({id:"m",kind:"event",payload:{event:{type:"mvp",player:"Rossi",team:"home",votes:8},match:{home:"ASD Sant'Albino Terme"}}},"https://example.com/");
+  assertEquals(m.title,"Migliore in campo");
+  assertEquals(m.body,"Rossi · 8 voti · ASD Sant'Albino Terme");
+});
 Deno.test("separates convocati and formations announcements",()=>{
   assertEquals(buildPushMessage({id:"c",kind:"convocati",payload:{path:"index.html#convocati"}},"https://example.com/").title,"Convocati pubblicati");
   assertEquals(buildPushMessage({id:"f",kind:"formazioni",payload:{path:"index.html#formazioni"}},"https://example.com/").title,"Formazioni ufficiali");
