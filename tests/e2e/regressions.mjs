@@ -288,8 +288,8 @@ test('sostituzione: suggerimenti coerenti e rifiuto di dati impossibili', async 
     return page.$$eval(`#${id} option`, els => els.map(e => e.value));
   };
   const out = await options('out'), inn = await options('inn');
-  assert.ok(out.some(v => /(?:^|\\s)Riserva$/.test(v)) && !out.some(v => /(?:^|\\s)(?:Rossi|Panchina)$/.test(v)), 'in campo: ' + out);
-  assert.deepEqual(inn.map(v => v.replace(/^\\d+\\s+/, '')), ['Panchina']);
+  assert.ok(out.some(v => /(?:^| )Riserva$/.test(v)) && !out.some(v => /(?:^| )(?:Rossi|Panchina)$/.test(v)), 'in campo: ' + out);
+  assert.deepEqual(inn.map(v => v.replace(/^[0-9]+ /, '')), ['Panchina']);
   for (const [o, i] of [['Bianchi', 'Bianchi'], ['Rossi', 'Panchina'], ['Bianchi', 'Riserva']]) {
     await page.fill('#sheet [data-d="out"]', o); await page.fill('#sheet [data-d="inn"]', i);
     await page.click('#sheet [data-sub]'); await sleep(100);
