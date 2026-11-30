@@ -1360,6 +1360,9 @@ html.santa-test-mode [data-a="archiveCurrentMatch"],html.santa-test-mode [data-a
 'use strict';
 const TEST_PARAMS = new URLSearchParams(window.location.search);
 const TEST_MODE = TEST_PARAMS.get('test') === '1';
+const PUSH_TAB = TEST_PARAMS.get('pushTab');
+let pushDeepLinkHandled = false;
+if (!TEST_MODE && ['cron', 'form'].includes(PUSH_TAB)) L.tab = PUSH_TAB;
 const FORCE_PUBLIC_TEST = TEST_MODE && TEST_PARAMS.get('view') === 'public';
 const STATE_TABLE = TEST_MODE ? 'live_test_state' : 'live_state';
 const SAVE_RPC = TEST_MODE ? 'save_santalbino_test_state' : 'save_santalbino_live_state';
@@ -3709,8 +3712,8 @@ function cancelContentPublication() {
 function lineupsHtml() {
   const published = publicContent();
   const any = ['home', 'away'].some(s => parseRoster(published.rosters[s]).length);
-  if (!any) return `<div class="empty"><h3>Formazioni in arrivo</h3>Appena disponibili compariranno qui.</div>`;
-  return ['home', 'away'].map(s => {
+  if (!any) return `<div id="formazioni" class="empty"><h3>Formazioni in arrivo</h3>Appena disponibili compariranno qui.</div>`;
+  return '<div id="formazioni">' + ['home', 'away'].map(s => {
     const pl = parseRoster(published.rosters[s]); if (!pl.length) return '';
     const row = p => `<div class="pl"><b>${esc(p.num)}</b><span>${esc(p.name)}</span></div>`;
     const st = pl.filter(p => p.starter), bn = pl.filter(p => !p.starter);
@@ -3719,7 +3722,7 @@ function lineupsHtml() {
       <div class="lu-section"><h4><span>Titolari</span><b>${st.length}</b></h4><div class="pl-grid starters">${st.map(row).join('')}</div></div>
       ${bn.length ? `<div class="lu-section bench-section"><h4><span>Panchina</span><b>${bn.length}</b></h4><div class="pl-grid bench">${bn.map(row).join('')}</div></div>` : ''}
     </section>`;
-  }).join('');
+  }).join('') + '</div>';
 }
 
 /* ================= migliore in campo ================= */
@@ -4066,7 +4069,7 @@ function convocatiPublicHtml() {
   const players=parseRoster(publicContent().convocati);
   if(!players.length)return '<div class="empty"><h3>Convocati non ancora pubblicati</h3>La lista comparirà qui quando sarà salvata dalla regia.</div>';
   const side=S.match.ourSide||'home',meta=[matchDateTime(),S.match.comp,S.match.venue].filter(Boolean);
-  return `<section class="lu">
+  return `<section class="lu" id="convocati">
     <div class="lu-h">${badge(side)}<div><span class="lu-kicker">LISTA UFFICIALE</span><h3>${esc(teamName(side))}</h3></div><span class="chip">${players.length} convocati</span></div>
     ${meta.length?`<div class="small muted" style="padding:10px 14px">${meta.map(esc).join(' · ')}</div>`:''}
     <div class="lu-section"><div class="pl-grid starters">${players.map(p=>`<div class="pl"><b>${esc(p.num||'•')}</b><span>${esc(p.name)}</span></div>`).join('')}</div></div>
@@ -4477,7 +4480,7 @@ function topHtml() {
   const banner = TEST_MODE ? '<div class="test-banner" role="status">🧪 MODALITÀ PROVA · DATI SIMULATI · NON UFFICIALI</div>' : '';
   return `${banner}<div class="top">${brand}<div class="top-actions-desktop">${controls}</div>${mobileControls}</div>`;
 }
-function renderMain() { const controlRoom = CAN_EDIT && L.mode === 'regia'; const hero = $('#hero'); if (hero) hero.hidden = controlRoom ? L.rtab === 'archive' : ['archive','archiveForms'].includes(L.tab); const el = $('#main'); if (el) { setMainHtml(el, controlRoom ? regiaHtml() : publicHtml()); lastVote = voteInfo().state; tickClock(); fillMvpImg(); } }
+function renderMain() { const controlRoom = CAN_EDIT && L.mode === 'regia'; const hero = $('#hero'); if (hero) hero.hidden = controlRoom ? L.rtab === 'archive' : ['archive','archiveForms'].includes(L.tab); const el = $('#main'); if (el) { setMainHtml(el, controlRoom ? regiaHtml() : publicHtml()); if (!controlRoom && !pushDeepLinkHandled && location.hash) { const target = document.getElementById(location.hash.slice(1)); if (target) { pushDeepLinkHandled = true; requestAnimationFrame(() => target.scrollIntoView({behavior:'smooth',block:'start'})); } } lastVote = voteInfo().state; tickClock(); fillMvpImg(); } }
 let lastVote = 'none';
 function renderAll() {
   if (TEST_MODE) { L.tab = 'cron'; L.rtab = 'live'; }
