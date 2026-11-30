@@ -56,7 +56,6 @@ begin
     for v_event in select value from jsonb_array_elements(coalesce(new.state->'events', '[]'::jsonb))
     loop
       if coalesce(v_event->>'id', '') <> ''
-         and coalesce(v_event->>'type', '') <> 'mvp'
          and not exists (
            select 1 from jsonb_array_elements(coalesce(old.state->'events', '[]'::jsonb)) as previous_event(value)
            where previous_event.value->>'id' = v_event->>'id'
