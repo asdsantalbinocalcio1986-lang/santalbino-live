@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'santa-live-shell-';
-const CACHE = `${CACHE_PREFIX}v37`;
+const CACHE = `${CACHE_PREFIX}v38`;
 const SHELL = [
   './home.html',
   './index.html',
@@ -64,4 +64,29 @@ self.addEventListener('fetch', event => {
       .then(cache => cache.match(request))
       .then(cached => cached || network)
   );
+});
+
+
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
+  event.waitUntil(self.registration.showNotification(String(data.title || 'SANTA Live').slice(0,100), {
+    body:String(data.body || 'È disponibile un nuovo aggiornamento.').slice(0,220),
+    icon:'./santa-live-icon.svg?v=7', badge:'./santa-live-icon.svg?v=7',
+    tag:String(data.tag || 'santalive-update').slice(0,120), renotify:false,
+    data:{url:String(data.url || './home.html')}, timestamp:Number(data.timestamp || Date.now()),
+    vibrate:[120,60,120]
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const fallback=new URL('./home.html',self.registration.scope);
+    let target;
+    try{target=new URL(event.notification.data?.url || fallback.href,self.registration.scope);if(target.origin!==self.location.origin)target=fallback}
+    catch(e){target=fallback}
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const client of windows){if('focus'in client){try{if('navigate'in client)await client.navigate(target.href);return await client.focus()}catch(e){}}}
+    if(self.clients.openWindow)return self.clients.openWindow(target.href);
+  })());
 });

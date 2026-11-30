@@ -16,6 +16,9 @@ const workflow = fs.readFileSync('.github/workflows/pages.yml', 'utf8');
 const socialFunction = fs.readFileSync('supabase/functions/santalive-social-publish/index.ts', 'utf8');
 const socialMigration = fs.readFileSync('supabase/migrations/20261123160000_santalbino_social_publications.sql', 'utf8');
 const playerStatsMigration = fs.readFileSync('supabase/migrations/20261130074800_santalbino_player_stats.sql', 'utf8');
+const pushMigration = fs.readFileSync('supabase/migrations/20261130100000_santalbino_web_push.sql', 'utf8');
+const pushFunction = fs.readFileSync('supabase/functions/santalbino-push/index.ts', 'utf8');
+const pushUtils = fs.readFileSync('supabase/functions/santalbino-push/push-utils.ts', 'utf8');
 
 for (const file of ['home.html', 'preview.html']) {
   const page = fs.readFileSync(file, 'utf8');
@@ -249,4 +252,34 @@ assert.match(regia, /t === 'rosa' \? playerStatsHtml\(false\)/, 'La scheda pubbl
 assert.match(html, /function playerStatsHtml\(editable = false\)/, 'La pagina live pubblica deve includere le statistiche pre-partita.');
 assert.match(html, /t === 'rosa' \? playerStatsHtml\(false\)/, 'La pagina live deve rendere la scheda Rosa in modalità sola lettura.');
 
-console.log('Validazione Sant’Albino Live superata: ' + checked + ' script inline, JSON iniziale, RPC MVP/salvataggio e migrazione SQL.');
+
+// Web Push: opt-in pubblico, invio server-side, trigger idempotenti e Service Worker.
+assert.match(home, /id="pushToggle"/, 'La Home deve offrire l’attivazione volontaria delle notifiche.');
+assert.match(home, /Notification\.requestPermission\(\)/, 'Il permesso notifiche deve essere richiesto soltanto dopo l’azione dell’utente.');
+assert.match(home, /action:'subscribe'/, 'La Home deve registrare la sottoscrizione Web Push sul server.');
+assert.match(home, /action:'unsubscribe'/, 'La Home deve consentire la disattivazione delle notifiche.');
+assert.match(sw, /addEventListener\('push'/, 'Il Service Worker deve ricevere gli eventi push.');
+assert.match(sw, /addEventListener\('notificationclick'/, 'Il Service Worker deve gestire il clic sulle notifiche.');
+assert.match(sw, /v38/, 'La cache PWA deve essere aggiornata per il supporto Web Push.');
+assert.match(html, /PUSH_TAB = TEST_PARAMS\.get\('pushTab'\)/, 'I link push devono aprire la scheda pubblica corretta.');
+assert.match(html, /id="convocati"/, 'La pagina pubblica deve offrire un ancoraggio ai convocati.');
+assert.match(html, /id="formazioni"/, 'La pagina pubblica deve offrire un ancoraggio alle formazioni.');
+assert.match(pushMigration, /create table if not exists public\.santalbino_push_subscriptions/i, 'Manca la tabella delle sottoscrizioni push.');
+assert.match(pushMigration, /create table if not exists public\.santalbino_push_outbox/i, 'Manca la coda server-side delle notifiche.');
+assert.match(pushMigration, /enable row level security/i, 'Le tabelle push devono avere RLS attivo.');
+assert.match(pushMigration, /revoke all on table public\.santalbino_push_subscriptions from public, anon, authenticated/i, 'Le sottoscrizioni non devono essere accessibili dal client.');
+assert.match(pushMigration, /after update of state on public\.live_state/i, 'Le notifiche devono partire dopo il salvataggio ufficiale.');
+assert.doesNotMatch(pushMigration, /after update of state on public\.live_test_state/i, 'La modalità test non deve generare notifiche.');
+assert.match(pushMigration, /old\.state->'events'/i, 'La coda deve rilevare gli eventi nuovi confrontando lo stato precedente.');
+assert.match(pushMigration, /publication.*published/i, 'La coda deve rilevare le pubblicazioni ufficiali.');
+assert.match(pushMigration, /cron\.schedule/i, 'La coda push deve avere un dispatcher server-side di recupero.');
+assert.match(pushMigration, /perform public\.dispatch_santalbino_push_outbox\(\)/i, 'Il dispatcher push deve essere invocato anche subito dopo il salvataggio, senza attendere il cron.');
+assert.match(pushFunction, /PUSH_DISPATCH_SECRET/, 'Il dispatcher push deve richiedere un segreto server-side.');
+assert.match(pushFunction, /PUSH_VAPID_PRIVATE_KEY/, 'La chiave privata VAPID deve restare server-side.');
+assert.match(pushFunction, /santalbino_push_subscriptions/, 'La Edge Function deve leggere le sottoscrizioni dal backend.');
+assert.match(pushFunction, /santalbino_push_outbox/, 'La Edge Function deve processare la coda push.');
+assert.match(pushUtils, /isAllowedPushEndpoint/, 'Gli endpoint push devono essere validati contro SSRF.');
+assert.match(pushUtils, /buildPushMessage/, 'I messaggi push devono essere costruiti centralmente.');
+assert.doesNotMatch(home, /PUSH_VAPID_PRIVATE_KEY|SUPABASE_SERVICE_ROLE_KEY|PUSH_DISPATCH_SECRET/, 'Nessun segreto server-side deve comparire nella Home pubblica.');
+
+console.log('Validazione Sant’Albino Live superata: ' + checked + ' script inline, JSON iniziale, RPC MVP/salvataggio, migrazione SQL e Web Push.');
