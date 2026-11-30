@@ -1,0 +1,21 @@
+import { assertEquals, assertFalse, assertTrue } from "jsr:@std/assert@1.0.14";
+import { buildPushMessage, isAllowedPushEndpoint } from "./push-utils.ts";
+Deno.test("accepts HTTPS push service endpoints and rejects arbitrary hosts",()=>{
+  assertTrue(isAllowedPushEndpoint("https://fcm.googleapis.com/fcm/send/x"));
+  assertTrue(isAllowedPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/x"));
+  assertTrue(isAllowedPushEndpoint("https://web.push.apple.com/x"));
+  assertFalse(isAllowedPushEndpoint("http://fcm.googleapis.com/x"));
+  assertFalse(isAllowedPushEndpoint("https://127.0.0.1/admin"));
+  assertFalse(isAllowedPushEndpoint("https://attacker.example/push"));
+});
+Deno.test("formats event messages and deep links",()=>{
+  const m=buildPushMessage({id:"row-1",kind:"event",payload:{event:{id:"e1",type:"goal",player:"Rossi",team:"home",min:"34"},match:{home:"ASD Sant'Albino Terme"},path:"index.html?view=live&pushTab=cron"}},"https://example.github.io/santa/");
+  assertEquals(m.title,"GOOOL! Rete!");
+  assertEquals(m.body,"34′ · Rossi · ASD Sant'Albino Terme");
+  assertEquals(m.url,"https://example.github.io/santa/index.html?view=live&pushTab=cron");
+  assertEquals(m.tag,"santalive-row-1");
+});
+Deno.test("separates convocati and formations announcements",()=>{
+  assertEquals(buildPushMessage({id:"c",kind:"convocati",payload:{path:"index.html#convocati"}},"https://example.com/").title,"Convocati pubblicati");
+  assertEquals(buildPushMessage({id:"f",kind:"formazioni",payload:{path:"index.html#formazioni"}},"https://example.com/").title,"Formazioni ufficiali");
+});
