@@ -21,6 +21,8 @@ Copiare le chiavi direttamente nei Secrets Supabase. Non inviarle in chat, non i
 
 Generare anche `PUSH_DISPATCH_SECRET` (ad esempio `openssl rand -hex 32`) e salvarlo nei Secrets della funzione.
 
+La Edge Function `santalbino-push` deve essere distribuita con `verify_jwt=false` (Dashboard o `supabase functions deploy santalbino-push --no-verify-jwt`): le azioni pubbliche usano il consenso e il controllo dell'origine, mentre `dispatch_pending` verifica obbligatoriamente `PUSH_DISPATCH_SECRET`. Non rimuovere questo controllo.
+
 ## Supabase Vault
 
 Il job `pg_cron` legge il segreto interno da Vault. Dopo aver configurato `PUSH_DISPATCH_SECRET` nei Secrets della Edge Function, salvare lo stesso valore in Supabase SQL Editor:
