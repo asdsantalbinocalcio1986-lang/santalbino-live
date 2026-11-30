@@ -1438,7 +1438,8 @@ const CARD_TYPES = ['goal', 'foul', 'yellow', 'red', 'injury', 'sub', 'mvp', 'ki
 let L = { tab: 'cron', rtab: 'live', mode: '', fbUrl: '', evImg: {}, evImgRaw: {}, social: {}, evOne: {}, evOneOrder: [] };
 try { Object.assign(L, JSON.parse(localStorage.getItem(LK) || '{}')); } catch (e) {}
 // Ogni apertura dell'app riparte dalla schermata iniziale, senza alterare gli altri dati locali.
-L.tab = 'cron';
+const pushTab = new URLSearchParams(location.search).get('pushTab');
+L.tab = pushTab === 'form' ? 'form' : 'cron';
 L.rtab = 'live';
 const saveL = () => { try { localStorage.setItem(LK, JSON.stringify(L)); } catch (e) { toast('Memoria piena: togli qualche immagine'); } };
 const stash = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
