@@ -27,7 +27,7 @@ export function buildPushMessage(row: PushPayload, publicBaseUrl: string) {
       kickoff:"Calcio d'inizio",goal:"GOOOL! Rete!",yellow:"Ammonizione",red:"Espulsione",sub:"Sostituzione",
       foul:"Fallo",save:"Parata",miss:"Occasione",shot:"Tiro",crossbar:"Traversa",corner:"Calcio d'angolo",
       freekick:"Calcio di punizione",offside:"Fuorigioco",injury:"Infortunio",note:"Aggiornamento",
-      halftime:"Intervallo",secondhalf:"Inizio secondo tempo",fulltime:"Fine partita"
+      halftime:"Intervallo",secondhalf:"Inizio secondo tempo",fulltime:"Fine partita",mvp:"Migliore in campo"
     };
     title = titles[type] || "Aggiornamento cronaca";
     const teamKey = clean(event.team,12), team = clean(match[teamKey],70);
@@ -40,6 +40,10 @@ export function buildPushMessage(row: PushPayload, publicBaseUrl: string) {
       if (change) details.push(change);
     } else if (player) details.push(player);
     if (event.kind === "autogol") details.push("autogol");
+    if (type === "red" && event.kind === "doppio") details.push("doppia ammonizione");
+    if (type === "note" && event.note) details.push(clean(event.note,130));
+    if (type === "kickoff") details.push([clean(match.home,60),clean(match.away,60)].filter(Boolean).join(" vs "));
+    if (type === "mvp" && event.votes) details.push(clean(event.votes,10) + " voti");
     if (team) details.push(team);
     body = details.join(" · ") || "La cronaca della partita è stata aggiornata.";
   }
