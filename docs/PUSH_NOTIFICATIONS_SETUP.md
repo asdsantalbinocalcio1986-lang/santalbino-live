@@ -38,7 +38,7 @@ Il valore è segreto: eseguire il comando solo nella dashboard, non condividerlo
 - Il client conserva un token casuale locale; il database memorizza solo il suo hash per disattivare la singola iscrizione.
 - Il trigger crea una coda idempotente per ogni nuovo evento salvato in `live_state` e per le nuove pubblicazioni ufficiali di convocati/formazioni. `live_test_state` non è collegata al trigger.
 - Le correzioni di eventi esistenti, le bozze e le modifiche non pubblicate non generano notifiche.
-- Il dispatcher elimina le sottoscrizioni con risposta 404/410 e ritenta gli altri errori fino a cinque tentativi.
+- Il trigger prova a inviare subito dopo il commit; il job cron ogni minuto recupera gli invii rimasti in coda. Il dispatcher elimina le sottoscrizioni con risposta 404/410 e ritenta gli altri errori fino a cinque tentativi.
 - Il job push è separato dai job social esistenti e non modifica `santalive-social-publish`.
 - I test automatici usano messaggi mock e non inviano notifiche reali.
 
