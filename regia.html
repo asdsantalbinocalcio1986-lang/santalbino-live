@@ -4893,7 +4893,9 @@ function convocatiPublicHtml() {
 function publicHtml() {
   const tabs = [['cron', 'Cronaca'], ['form', 'Formazioni']];
   if(parseRoster(publicContent().convocati).length)tabs.push(['convocati','Convocati']);
-  tabs.push(['stat','Statistiche'],['season','Stagione'],['rosa','Rosa'],['scorers','Marcatori'],['archive','Archivio'],['archiveForms','Storico']);
+  tabs.push(['stat','Statistiche'],['season','Stagione']);
+  if (!TEST_MODE) tabs.push(['rosa','Rosa']);
+  tabs.push(['scorers','Marcatori'],['archive','Archivio'],['archiveForms','Storico']);
   if (S.match.standingsUrl) tabs.push(['standings', 'Classifica']);
   // La scheda MVP è disponibile solo a partita conclusa.
   if (S.clock?.phase === 'ft' || voteInfo().state !== 'none') tabs.push(['mvp', 'MVP']);
