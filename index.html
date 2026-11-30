@@ -4072,7 +4072,9 @@ function convocatiPublicHtml() {
 }
 function publicHtml() {
   const tabs = [['cron', 'Cronaca'], ['form', 'Formazioni']];
-  tabs.push(['stat','Statistiche'],['season','Stagione'],['rosa','Rosa'],['scorers','Marcatori'],['archive','Archivio'],['archiveForms','Storico']);
+  tabs.push(['stat','Statistiche'],['season','Stagione']);
+  if (!TEST_MODE) tabs.push(['rosa','Rosa']);
+  tabs.push(['scorers','Marcatori'],['archive','Archivio'],['archiveForms','Storico']);
   if (S.match.standingsUrl) tabs.push(['standings', 'Classifica']);
   // MVP visibile solo a partita conclusa; il Resoconto è stato rimosso
   // perché duplicava integralmente la scheda Statistiche.
