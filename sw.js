@@ -81,9 +81,10 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   event.waitUntil((async()=>{
+    const fallback=new URL('./home.html',self.registration.scope);
     let target;
-    try{target=new URL(event.notification.data?.url || './home.html',self.location.origin);if(target.origin!==self.location.origin)target=new URL('./home.html',self.location.origin)}
-    catch(e){target=new URL('./home.html',self.location.origin)}
+    try{target=new URL(event.notification.data?.url || fallback.href,self.registration.scope);if(target.origin!==self.location.origin)target=fallback}
+    catch(e){target=fallback}
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     for(const client of windows){if('focus'in client){try{if('navigate'in client)await client.navigate(target.href);return await client.focus()}catch(e){}}}
     if(self.clients.openWindow)return self.clients.openWindow(target.href);
