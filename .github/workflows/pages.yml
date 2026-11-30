@@ -49,6 +49,8 @@ jobs:
       - name: Test Web Push helpers without sending notifications
         if: ${{ hashFiles('supabase/functions/santalbino-push/index_test.ts') != '' }}
         run: deno test supabase/functions/santalbino-push/index_test.ts
+      - name: Type-check Web Push Edge Function
+        run: deno check supabase/functions/santalbino-push/index.ts
 
   postmatch-sql-tests:
     name: Post-match SQL integration tests (ephemeral PostgreSQL)
