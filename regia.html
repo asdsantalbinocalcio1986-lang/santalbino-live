@@ -1905,7 +1905,7 @@ function clubSeasonStats(seasonKey, applyAdjustments = true) {
       if (ev.type === 'yellow' && ev.team === side) { const p = ensure(ev.player); if (p) p.yellow++; }
       if (ev.type === 'red' && ev.team === side) {
         const p = ensure(ev.player);
-        if (p) { p.red++; if (ev.kind === 'doppio') p.yellow++; }
+        if (p) { p.red++; if (ev.kind === 'doppio') { const booked = events.filter(x => x.type === 'yellow' && x.team === side && playerStatKey(x.player) === playerStatKey(ev.player)).length; p.yellow += Math.max(0, 2 - booked); } }
       }
       if (ev.type === 'goal') {
         const creditedSide = ev.kind === 'autogol' ? other(ev.team) : ev.team;
