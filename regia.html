@@ -1914,7 +1914,8 @@ function clubSeasonStats(seasonKey, applyAdjustments = true) {
     });
   });
   // La distinta della gara in preparazione aggiunge i giocatori alla lista, senza conteggiare presenze non ancora maturate.
-  if (String(seasonKey) === seasonKeyForDate(new Date().toISOString().slice(0,10))) {
+  const currentMatchSeason = seasonKeyForDate(S.match?.date || new Date().toISOString().slice(0,10));
+  if (String(seasonKey) === currentMatchSeason) {
     const side = S.match?.ourSide;
     if (side === 'home' || side === 'away') parseRoster(S.rosters?.[side] || '').forEach(player => ensure(player.name));
   }
@@ -1946,7 +1947,7 @@ function playerStatsHtml(editable = false) {
   const currentKey = seasonKeyForDate(new Date().toISOString().slice(0,10));
   const seasons = [...new Set([currentKey, ...archiveRows.map(r => seasonKeyForDate(r.match_date)).filter(Boolean)])].sort((a,b) => Number(b)-Number(a));
   const selected = seasons.includes(String(L.season || '')) ? String(L.season) : currentKey;
-  const stats = clubSeasonStats(selected, true), base = clubSeasonStats(selected, false);
+  const stats = clubSeasonStats(selected, true);
   const buttons = seasons.map(key => '<button class="btn sm ' + (key === selected ? 'primary' : '') + '" data-season="' + esc(key) + '">' + esc(seasonLabel(key)) + '</button>').join('');
   const table = stats.players.length ? '<div style="overflow-x:auto"><table class="data-table" style="width:100%;border-collapse:collapse;min-width:520px"><thead><tr><th style="text-align:left">Giocatore</th><th>Titolare</th><th>Subentrato</th><th>🟨</th><th>🟥</th>' + (editable ? '<th></th>' : '') + '</tr></thead><tbody>' + stats.players.map(p => {
     const fields = [['starts',p.starts],['substitutes',p.substitutes],['yellow',p.yellow],['red',p.red]];
