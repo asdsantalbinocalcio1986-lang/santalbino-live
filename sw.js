@@ -73,7 +73,7 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification(String(data.title || 'SANTA Live').slice(0,100), {
     body:String(data.body || 'È disponibile un nuovo aggiornamento.').slice(0,220),
     icon:'./santa-live-icon.svg?v=7', badge:'./santa-live-icon.svg?v=7',
-    tag:String(data.tag || 'santalive-update').slice(0,120), renotify:true,
+    tag:String(data.tag || 'santalive-update').slice(0,120), renotify:false,
     data:{url:String(data.url || './home.html')}, timestamp:Number(data.timestamp || Date.now()),
     vibrate:[120,60,120]
   }));
