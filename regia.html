@@ -1853,8 +1853,11 @@ function archiveOurSide(row, state) {
   return '';
 }
 
+function playerStatName(value) {
+  return String(value || '').trim().replace(/^\d{1,2}\s*(?:[-.)]\s*)?/, '').trim();
+}
 function playerStatKey(value) {
-  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it').replace(/[^a-z0-9]/g, '');
+  return playerStatName(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it').replace(/[^a-z0-9]/g, '');
 }
 async function loadPlayerStatAdjustments() {
   if (TEST_MODE || !db) return;
@@ -1876,7 +1879,7 @@ function clubSeasonStats(seasonKey, applyAdjustments = true) {
   const players = new Map();
   let teamGoals = 0, teamAssists = 0;
   const ensure = name => {
-    const clean = String(name || '').trim(), key = playerStatKey(clean);
+    const clean = playerStatName(name), key = playerStatKey(clean);
     if (!key) return null;
     let item = players.get(key);
     if (!item) { item = { key, name: clean, starts:0, substitutes:0, yellow:0, red:0 }; players.set(key, item); }
