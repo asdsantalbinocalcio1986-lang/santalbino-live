@@ -92,9 +92,12 @@ begin
       jsonb_build_object('match',v_match,'path','index.html?view=live&pushTab=form#formazioni')
     ) on conflict (dedupe_key) do nothing;
   end if;
+
+  -- Invio immediato dopo il commit; il job cron resta come recupero dei tentativi pendenti.
+  perform public.dispatch_santalbino_push_outbox();
   return new;
 end;
-$$;
+$;
 revoke all on function public.queue_santalbino_push_notifications() from public, anon, authenticated;
 drop trigger if exists santalbino_queue_push_notifications on public.live_state;
 create trigger santalbino_queue_push_notifications
