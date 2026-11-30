@@ -272,7 +272,8 @@ assert.match(pushMigration, /after update of state on public\.live_state/i, 'Le 
 assert.doesNotMatch(pushMigration, /after update of state on public\.live_test_state/i, 'La modalità test non deve generare notifiche.');
 assert.match(pushMigration, /old\.state->'events'/i, 'La coda deve rilevare gli eventi nuovi confrontando lo stato precedente.');
 assert.match(pushMigration, /publication.*published/i, 'La coda deve rilevare le pubblicazioni ufficiali.');
-assert.match(pushMigration, /cron\.schedule/i, 'La coda push deve avere un dispatcher server-side.');
+assert.match(pushMigration, /cron\.schedule/i, 'La coda push deve avere un dispatcher server-side di recupero.');
+assert.match(pushMigration, /perform public\.dispatch_santalbino_push_outbox\(\)/i, 'Il dispatcher push deve essere invocato anche subito dopo il salvataggio, senza attendere il cron.');
 assert.match(pushFunction, /PUSH_DISPATCH_SECRET/, 'Il dispatcher push deve richiedere un segreto server-side.');
 assert.match(pushFunction, /PUSH_VAPID_PRIVATE_KEY/, 'La chiave privata VAPID deve restare server-side.');
 assert.match(pushFunction, /santalbino_push_subscriptions/, 'La Edge Function deve leggere le sottoscrizioni dal backend.');
