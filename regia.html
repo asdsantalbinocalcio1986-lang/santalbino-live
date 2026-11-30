@@ -1772,6 +1772,7 @@ function voterId() {
 }
 let mvpVoteCounts = {}, mvpVoteBusy = false;
 let archiveRows = [], archiveLoaded = false, archiveLoading = false, archiveError = '', currentArchived = false;
+let playerStatAdjustments = [], playerStatAdjustmentsLoaded = false, playerStatAdjustmentsError = '';
 const REGIA_ARCHIVE_PAGE_SIZE = 10;
 let regiaArchiveRows = [], regiaArchiveTotal = 0, regiaArchivePage = 0, regiaArchiveLoaded = false, regiaArchiveLoading = false, regiaArchiveError = '';
 
@@ -1787,13 +1788,14 @@ async function loadMatchArchive(force = false) {
     archiveRows = data || [];
     archiveLoaded = true;
     archiveError = '';
+    await loadPlayerStatAdjustments();
   } catch (error) {
     console.warn('Caricamento archivio partite:', error);
     archiveLoaded = false;
     archiveError = error?.message || 'Errore di connessione';
   } finally {
     archiveLoading = false;
-    if ($('#main') && ((L.mode === 'regia' && L.rtab === 'archive') || (L.mode !== 'regia' && ['archive','season','scorers','archiveForms'].includes(L.tab)))) renderMain();
+    if ($('#main') && ((L.mode === 'regia' && ['archive','rosa'].includes(L.rtab)) || (L.mode !== 'regia' && ['archive','season','scorers','archiveForms','rosa'].includes(L.tab)))) renderMain();
   }
 }
 
@@ -1850,6 +1852,142 @@ function archiveOurSide(row, state) {
   if (away.includes("sant'albino") || away.includes('sant albino')) return 'away';
   return '';
 }
+
+function playerStatKey(value) {
+  return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('it').replace(/[^a-z0-9]/g, '');
+}
+async function loadPlayerStatAdjustments() {
+  if (TEST_MODE || !db) return;
+  try {
+    const { data, error } = await db.from('santalbino_player_stat_adjustments')
+      .select('season_key,player_key,player_name,starts_delta,sub_appearances_delta,yellow_delta,red_delta,team_goals_delta,team_assists_delta');
+    if (error) throw error;
+    playerStatAdjustments = Array.isArray(data) ? data : [];
+    playerStatAdjustmentsLoaded = true;
+    playerStatAdjustmentsError = '';
+  } catch (error) {
+    playerStatAdjustments = [];
+    playerStatAdjustmentsLoaded = true;
+    playerStatAdjustmentsError = error?.message || 'Impossibile caricare le rettifiche statistiche';
+    console.warn('Rettifiche statistiche rosa:', error);
+  }
+}
+function clubSeasonStats(seasonKey, applyAdjustments = true) {
+  const players = new Map();
+  let teamGoals = 0, teamAssists = 0;
+  const ensure = name => {
+    const clean = String(name || '').trim(), key = playerStatKey(clean);
+    if (!key) return null;
+    let item = players.get(key);
+    if (!item) { item = { key, name: clean, starts:0, substitutes:0, yellow:0, red:0 }; players.set(key, item); }
+    else if (clean.length > item.name.length) item.name = clean;
+    return item;
+  };
+  archiveRows.filter(row => seasonKeyForDate(row.match_date) === String(seasonKey)).forEach(row => {
+    const state = row.state || {}, side = archiveOurSide(row, state);
+    if (!side) return;
+    teamGoals += Math.max(0, Number(row[side + '_score']) || 0);
+    const events = Array.isArray(state.events) ? state.events : [];
+    const roster = parseRoster(state.rosters?.[side] || '');
+    roster.forEach(player => { if (player.starter) ensure(player.name).starts++; });
+    const entered = new Set(events.filter(ev => ev.type === 'sub' && ev.team === side && ev.inn)
+      .map(ev => playerStatKey(ev.inn)).filter(Boolean));
+    const benchKeys = new Set(roster.filter(player => !player.starter).map(player => playerStatKey(player.name)));
+    roster.filter(player => !player.starter && entered.has(playerStatKey(player.name)))
+      .forEach(player => ensure(player.name).substitutes++);
+    entered.forEach(key => {
+      if (!benchKeys.has(key)) {
+        const ev = events.find(x => x.type === 'sub' && x.team === side && playerStatKey(x.inn) === key);
+        const p = ensure(ev?.inn); if (p) p.substitutes++;
+      }
+    });
+    events.forEach(ev => {
+      if (ev.type === 'yellow' && ev.team === side) { const p = ensure(ev.player); if (p) p.yellow++; }
+      if (ev.type === 'red' && ev.team === side) {
+        const p = ensure(ev.player);
+        if (p) { p.red++; if (ev.kind === 'doppio') p.yellow++; }
+      }
+      if (ev.type === 'goal') {
+        const creditedSide = ev.kind === 'autogol' ? other(ev.team) : ev.team;
+        if (creditedSide === side && ev.kind !== 'autogol' && String(ev.assist || '').trim()) teamAssists++;
+      }
+    });
+  });
+  // La distinta della gara in preparazione aggiunge i giocatori alla lista, senza conteggiare presenze non ancora maturate.
+  if (String(seasonKey) === seasonKeyForDate(new Date().toISOString().slice(0,10))) {
+    const side = S.match?.ourSide;
+    if (side === 'home' || side === 'away') parseRoster(S.rosters?.[side] || '').forEach(player => ensure(player.name));
+  }
+  let teamGoalsFinal = teamGoals, teamAssistsFinal = teamAssists;
+  if (applyAdjustments) {
+    playerStatAdjustments.filter(x => String(x.season_key) === String(seasonKey)).forEach(adj => {
+      if (adj.player_key === '__team__') {
+        teamGoalsFinal += Number(adj.team_goals_delta || 0);
+        teamAssistsFinal += Number(adj.team_assists_delta || 0);
+        return;
+      }
+      const p = ensure(adj.player_name || adj.player_key);
+      if (!p) return;
+      p.starts += Number(adj.starts_delta || 0);
+      p.substitutes += Number(adj.sub_appearances_delta || 0);
+      p.yellow += Number(adj.yellow_delta || 0);
+      p.red += Number(adj.red_delta || 0);
+    });
+  }
+  const cleanPlayers = [...players.values()].map(p => ({
+    ...p, starts:Math.max(0,p.starts), substitutes:Math.max(0,p.substitutes),
+    yellow:Math.max(0,p.yellow), red:Math.max(0,p.red)
+  })).sort((a,b) => (b.starts+b.substitutes)-(a.starts+a.substitutes) || a.name.localeCompare(b.name,'it'));
+  return { players:cleanPlayers, teamGoals:Math.max(0,teamGoalsFinal), teamAssists:Math.max(0,teamAssistsFinal), baseTeamGoals:teamGoals, baseTeamAssists:teamAssists };
+}
+function playerStatsHtml(editable = false) {
+  if (!db) return '<div class="empty"><h3>Statistiche rosa non disponibili</h3><p>La connessione al database non è attiva.</p></div>';
+  if (!archiveLoaded || !playerStatAdjustmentsLoaded) return '<div class="empty">Caricamento statistiche della rosa…</div>';
+  const currentKey = seasonKeyForDate(new Date().toISOString().slice(0,10));
+  const seasons = [...new Set([currentKey, ...archiveRows.map(r => seasonKeyForDate(r.match_date)).filter(Boolean)])].sort((a,b) => Number(b)-Number(a));
+  const selected = seasons.includes(String(L.season || '')) ? String(L.season) : currentKey;
+  const stats = clubSeasonStats(selected, true), base = clubSeasonStats(selected, false);
+  const buttons = seasons.map(key => '<button class="btn sm ' + (key === selected ? 'primary' : '') + '" data-season="' + esc(key) + '">' + esc(seasonLabel(key)) + '</button>').join('');
+  const table = stats.players.length ? '<div style="overflow-x:auto"><table class="data-table" style="width:100%;border-collapse:collapse;min-width:520px"><thead><tr><th style="text-align:left">Giocatore</th><th>Titolare</th><th>Subentrato</th><th>🟨</th><th>🟥</th>' + (editable ? '<th></th>' : '') + '</tr></thead><tbody>' + stats.players.map(p => {
+    const fields = [['starts',p.starts],['substitutes',p.substitutes],['yellow',p.yellow],['red',p.red]];
+    return '<tr><td style="padding:8px 4px;font-weight:700">' + esc(p.name) + '</td>' + fields.map(([field,value]) => '<td style="padding:6px 3px;text-align:center">' + (editable ? '<input type="number" min="0" step="1" inputmode="numeric" data-player-stat="' + field + '" data-player-key="' + esc(p.key) + '" value="' + value + '" style="width:62px;max-width:100%;padding:7px 3px;text-align:center">' : '<b>' + value + '</b>') + '</td>').join('') + (editable ? '<td><button class="btn sm" data-a="savePlayerStatOverride" data-player-key="' + esc(p.key) + '" data-player-name="' + esc(p.name) + '" data-season="' + esc(selected) + '">Salva</button></td>' : '') + '</tr>';
+  }).join('') + '</tbody></table></div>' : '<div class="empty">Nessun giocatore presente nelle formazioni archiviate di questa stagione.</div>';
+  const team = '<div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0"><div class="card" style="margin:0;padding:12px"><div class="small muted">Gol di squadra</div>' + (editable ? '<input type="number" min="0" step="1" inputmode="numeric" data-team-stat="goals" value="' + stats.teamGoals + '" style="width:100%;font:800 28px var(--fd);margin-top:5px">' : '<div style="font:800 28px/1.1 var(--fd);margin-top:5px">' + stats.teamGoals + '</div>') + '</div><div class="card" style="margin:0;padding:12px"><div class="small muted">Assist di squadra</div>' + (editable ? '<input type="number" min="0" step="1" inputmode="numeric" data-team-stat="assists" value="' + stats.teamAssists + '" style="width:100%;font:800 28px var(--fd);margin-top:5px">' : '<div style="font:800 28px/1.1 var(--fd);margin-top:5px">' + stats.teamAssists + '</div>') + '</div></div>' + (editable ? '<button class="btn primary block" data-a="saveTeamStatOverride" data-season="' + esc(selected) + '">Salva riepilogo squadra</button>' : '');
+  const intro = editable ? '<p class="small muted">Valori aggiornati dalle partite archiviate. Puoi correggere i totali: le rettifiche restano applicate alla stagione anche quando vengono archiviate nuove gare.</p>' : '<p class="small muted">Riepilogo pre-partita del Sant’Albino · stagione sportiva dal 1° luglio al 30 giugno. Le presenze da subentrato sono conteggiate solo quando il giocatore entra effettivamente in campo.</p>';
+  const error = playerStatAdjustmentsError ? '<p class="small" style="color:#a33">Rettifiche manuali non disponibili: ' + esc(playerStatAdjustmentsError) + '</p>' : '';
+  return '<div class="card"><h2>' + (editable ? 'Statistiche rosa · Regia' : 'Statistiche pre-partita · Sant’Albino') + ' ' + esc(seasonLabel(selected)) + '</h2>' + intro + error + '<div style="display:flex;flex-wrap:wrap;gap:7px;margin:12px 0">' + buttons + '</div>' + team + '<h3>Statistiche individuali</h3>' + table + (editable ? '<p class="small muted">Le rettifiche manuali si sommano ai dati automatici e non vengono sovrascritte dalle partite successive.</p>' : '') + '</div>';
+}
+async function savePlayerStatOverride(button) {
+  if (!CAN_EDIT || TEST_MODE || !db) { toast('Modifica disponibile solo nella Regia ufficiale'); return; }
+  const season = String(button.dataset.season || ''), key = String(button.dataset.playerKey || '');
+  if (!/^\\d{4}$/.test(season) || !key || key === '__team__') { toast('Giocatore o stagione non validi'); return; }
+  const base = clubSeasonStats(season, false), player = base.players.find(p => p.key === key);
+  if (!player) { toast('Giocatore non trovato nei dati stagionali'); return; }
+  const fields = { starts:'starts_delta', substitutes:'sub_appearances_delta', yellow:'yellow_delta', red:'red_delta' };
+  const row = { season_key:season, player_key:key, player_name:button.dataset.playerName || player.name };
+  for (const [field,column] of Object.entries(fields)) {
+    const input = $('[data-player-stat]').find(el => el.dataset.playerKey === key && el.dataset.playerStat === field);
+    const value = Number(input?.value);
+    if (!Number.isInteger(value) || value < 0) { toast('Inserisci solo valori interi non negativi'); return; }
+    row[column] = value - Number(player[field] || 0);
+  }
+  const { error } = await db.from('santalbino_player_stat_adjustments').upsert(row, { onConflict:'season_key,player_key' });
+  if (error) { toast('Salvataggio non riuscito: ' + error.message); return; }
+  await loadPlayerStatAdjustments(); renderMain(); toast('Statistiche di ' + (button.dataset.playerName || player.name) + ' aggiornate');
+}
+async function saveTeamStatOverride(button) {
+  if (!CAN_EDIT || TEST_MODE || !db) { toast('Modifica disponibile solo nella Regia ufficiale'); return; }
+  const season = String(button.dataset.season || '');
+  if (!/^\\d{4}$/.test(season)) { toast('Stagione non valida'); return; }
+  const base = clubSeasonStats(season, false);
+  const goals = Number($('[data-team-stat="goals"]')?.value), assists = Number($('[data-team-stat="assists"]')?.value);
+  if (![goals,assists].every(v => Number.isInteger(v) && v >= 0)) { toast('Inserisci valori interi non negativi'); return; }
+  const row = { season_key:season, player_key:'__team__', player_name:'Riepilogo squadra', team_goals_delta:goals-base.teamGoals, team_assists_delta:assists-base.teamAssists };
+  const { error } = await db.from('santalbino_player_stat_adjustments').upsert(row, { onConflict:'season_key,player_key' });
+  if (error) { toast('Salvataggio non riuscito: ' + error.message); return; }
+  await loadPlayerStatAdjustments(); renderMain(); toast('Riepilogo gol e assist aggiornato');
+}
+
 function archiveScorersHtml() {
   if (!db) return '<div class="empty"><h3>Storico marcatori non disponibile</h3><p>La connessione al database non è attiva.</p></div>';
   if (!archiveLoaded) return '<div class="empty">Caricamento storico marcatori…</div>';
@@ -2208,7 +2346,8 @@ async function initCaps() {
   // La funzione viene riutilizzata anche dopo "Azzera prova", che ricrea uno stato vuoto.
   if (TEST_MODE) await importOfficialSponsorsToTest();
   dbReady = true;
-  if (!TEST_MODE && !(CAN_EDIT && L.mode === 'regia') && ['archive','season','scorers','archiveForms'].includes(L.tab)) await loadMatchArchive(true);
+  if (!TEST_MODE && !(CAN_EDIT && L.mode === 'regia') && ['archive','season','scorers','archiveForms','rosa'].includes(L.tab)) await loadMatchArchive(true);
+  if (!TEST_MODE && CAN_EDIT && L.mode === 'regia' && L.rtab === 'rosa') await loadMatchArchive(true);
   if (!TEST_MODE && CAN_EDIT && L.mode === 'regia' && L.rtab === 'archive') await loadRegiaArchivePage(0);
   if (!TEST_MODE) await refreshCurrentArchiveStatus();
   offerDraftRecovery();
@@ -4753,7 +4892,7 @@ function convocatiPublicHtml() {
 function publicHtml() {
   const tabs = [['cron', 'Cronaca'], ['form', 'Formazioni']];
   if(parseRoster(publicContent().convocati).length)tabs.push(['convocati','Convocati']);
-  tabs.push(['stat','Statistiche'],['season','Stagione'],['scorers','Marcatori'],['archive','Archivio'],['archiveForms','Storico']);
+  tabs.push(['stat','Statistiche'],['season','Stagione'],['rosa','Rosa'],['scorers','Marcatori'],['archive','Archivio'],['archiveForms','Storico']);
   if (S.match.standingsUrl) tabs.push(['standings', 'Classifica']);
   // La scheda MVP è disponibile solo a partita conclusa.
   if (S.clock?.phase === 'ft' || voteInfo().state !== 'none') tabs.push(['mvp', 'MVP']);
@@ -5107,7 +5246,7 @@ async function resolveEditorialDelivery(postId, platform, resolution) {
 }
 
 function regiaHtml() {
-  const tabs = [['live', 'Live'], ['convocati', 'Convocati'], ['lineup', 'Formazioni'], ['archive', 'Archivio'], ['social', 'Social'], ...(!TEST_MODE ? [['editorial', 'Editoriale']] : []), ['mvp', 'MVP'], ['library', 'Libreria'], ['editor', 'Editor grafiche'], ['analytics', 'Statistiche'], ['set', 'Impost.']];
+  const tabs = [['live', 'Live'], ['convocati', 'Convocati'], ['lineup', 'Formazioni'], ['archive', 'Archivio'], ['rosa', 'Statistiche rosa'], ['social', 'Social'], ...(!TEST_MODE ? [['editorial', 'Editoriale']] : []), ['mvp', 'MVP'], ['library', 'Libreria'], ['editor', 'Editor grafiche'], ['analytics', 'Statistiche'], ['set', 'Impost.']];
   const t = tabs.some(x => x[0] === L.rtab) ? L.rtab : 'live';
   let body = '';
   if (t === 'live') body = `<div class="clockrow"><span class="big" id="rClock"></span>${S.clock.phase === 'p1' || S.clock.phase === 'p2' ? '<button class="btn sm" data-a="nudge" data-d="-60000">−1′</button><button class="btn sm" data-a="nudge" data-d="60000">+1′</button>' : ''}</div>
@@ -5132,6 +5271,7 @@ function regiaHtml() {
       <div class="row2 stack"><button class="btn primary" data-a="savelineup" data-s="${s}">Salva bozza</button><button class="btn" data-a="viewlineupgraphic" data-s="${s}">Crea grafica</button><a class="btn" href="${esc(fbLink())}" target="_blank" rel="noopener" data-a="fblineup" data-s="${s}">Copia testo e apri Facebook</a></div></div>`;
   }).join('') + publicationControlsHtml() + mvpDraftSelectorHtml();
   else if (t === 'social') body = `<div class="card">${feedHtml([...S.events].reverse())}</div>${S.clock.phase === 'ft' ? `<section><h2>Statistiche finali</h2>${statsHtml()}</section>` : ''}<div class="row2 stack"><button class="btn" data-a="copyall">Copia tutta la cronaca</button><button class="btn" data-a="export">Salva copia dei dati</button></div>`;
+  else if (t === 'rosa') body = playerStatsHtml(true);
   else if (t === 'editorial') body = editorialQueueHtml();
   else if (t === 'mvp') body = mvpRegiaHtml();
   else if (t === 'library') body = libraryHtml();
@@ -5549,11 +5689,11 @@ document.addEventListener('click', async e => {
     return;
   }
   const voteBtn = t.closest('[data-vote-candidate]'); if (voteBtn) { await castMvpVote(voteBtn.dataset.voteCandidate); return; }
-  const tab = t.closest('[data-tab]'); if (tab) { recordSection('tab', tab.dataset.tab); L.tab = tab.dataset.tab; saveL(); renderMain(); if (['archive','season','scorers','archiveForms'].includes(L.tab)) void loadMatchArchive(true); return; }
+  const tab = t.closest('[data-tab]'); if (tab) { recordSection('tab', tab.dataset.tab); L.tab = tab.dataset.tab; saveL(); renderMain(); if (['archive','season','scorers','archiveForms','rosa'].includes(L.tab)) void loadMatchArchive(true); return; }
   const seasonBtn = t.closest('[data-season]'); if (seasonBtn) { L.season = seasonBtn.dataset.season; saveL(); renderMain(); return; }
   const archiveSeasonBtn = t.closest('[data-archive-season]'); if (archiveSeasonBtn) { L.archiveFormationSeason = archiveSeasonBtn.dataset.archiveSeason; L.archiveFormationId = ''; saveL(); renderMain(); return; }
   const archiveMatchBtn = t.closest('[data-archive-match]'); if (archiveMatchBtn) { L.archiveFormationId = archiveMatchBtn.dataset.archiveMatch; saveL(); renderMain(); return; }
-  const rtab = t.closest('[data-rtab]'); if (rtab) { recordSection('rtab', rtab.dataset.rtab); L.rtab = rtab.dataset.rtab; saveL(); renderMain(); if (L.rtab === 'archive') void loadRegiaArchivePage(0); if (L.rtab === 'analytics') void loadAnalytics(); if (L.rtab === 'editorial') { editorialQueueState.loading = true; renderMain(); void loadEditorialQueue().then(() => { if (L.rtab === 'editorial') renderMain(); }); } return; }
+  const rtab = t.closest('[data-rtab]'); if (rtab) { recordSection('rtab', rtab.dataset.rtab); L.rtab = rtab.dataset.rtab; saveL(); renderMain(); if (L.rtab === 'archive') void loadRegiaArchivePage(0); if (L.rtab === 'rosa') void loadMatchArchive(true); if (L.rtab === 'analytics') void loadAnalytics(); if (L.rtab === 'editorial') { editorialQueueState.loading = true; renderMain(); void loadEditorialQueue().then(() => { if (L.rtab === 'editorial') renderMain(); }); } return; }
   const q = t.closest('[data-q]'); if (q) { openSheet(q.dataset.q); return; }
   const a = t.closest('[data-a]'); if (!a) return;
   const act = a.dataset.a, row = a.closest('.ev'), ev = row ? S.events.find(x => x.id === row.dataset.id) : null;
@@ -5566,6 +5706,8 @@ document.addEventListener('click', async e => {
     case 'editorialResolvePublished': try { await resolveEditorialDelivery(a.dataset.id, a.dataset.platform, 'published'); } catch (error) { toast('Riconciliazione non riuscita: ' + (error?.message || 'errore')); } break;
     case 'editorialResolveRetry': if (window.confirm('Hai verificato che il contenuto NON è stato pubblicato su questa piattaforma? Solo dopo questa verifica è sicuro riprovare.')) { try { await resolveEditorialDelivery(a.dataset.id, a.dataset.platform, 'retry'); } catch (error) { toast('Riconciliazione non riuscita: ' + (error?.message || 'errore')); } } break;
     case 'refreshAnalytics': if (!TEST_MODE) await loadAnalytics(); break;
+    case 'savePlayerStatOverride': await savePlayerStatOverride(a); break;
+    case 'saveTeamStatOverride': await saveTeamStatOverride(a); break;
     case 'login': $('#authDlg').showModal(); break;
     case 'logout': signOutAdmin(); break;
     case 'draftRecovery': recoverDraftManually(); break;
