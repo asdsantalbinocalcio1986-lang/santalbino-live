@@ -1966,7 +1966,7 @@ async function savePlayerStatOverride(button) {
   const fields = { starts:'starts_delta', substitutes:'sub_appearances_delta', yellow:'yellow_delta', red:'red_delta' };
   const row = { season_key:season, player_key:key, player_name:button.dataset.playerName || player.name };
   for (const [field,column] of Object.entries(fields)) {
-    const input = $('[data-player-stat]').find(el => el.dataset.playerKey === key && el.dataset.playerStat === field);
+    const input = Array.from(document.querySelectorAll('[data-player-stat]')).find(el => el.dataset.playerKey === key && el.dataset.playerStat === field);
     const value = Number(input?.value);
     if (!Number.isInteger(value) || value < 0) { toast('Inserisci solo valori interi non negativi'); return; }
     row[column] = value - Number(player[field] || 0);
