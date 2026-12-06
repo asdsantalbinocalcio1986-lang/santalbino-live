@@ -4322,6 +4322,7 @@ function mvpShareCaption(kind) {
   return ['🗳️ VOTA IL MIGLIORE IN CAMPO', match, 'La votazione è aperta: scegli il tuo MVP e fai sentire la tua voce!', '#SANTALive'].join('\n');
 }
 async function shareMvpPoll(channel = 'native') {
+  if (TEST_MODE) { toast('Condivisione MVP disattivata in modalità prova.'); return; }
   const url = mvpPublicUrl(), text = mvpShareCaption('poll') + '\n\nVota qui: ' + url;
   if (channel === 'copy') { await copyText(text); return; }
   if (channel === 'facebook') { window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener'); await copyText(text); toast('Link aperto su Facebook e testo copiato: incollalo nel post.'); return; }
@@ -4331,6 +4332,7 @@ async function shareMvpPoll(channel = 'native') {
 async function mvpResultBlob() { const winner = voteInfo().mv; if (!winner) throw new Error('Il vincitore MVP non è ancora stato proclamato.'); beginSponsorGraphicForOutput(); const blob = await cardBlob(winner); if (!blob) throw new Error('Grafica MVP non disponibile.'); return blob; }
 async function saveMvpGraphic() { await saveBlob(await mvpResultBlob(), 'mvp-santalbino.jpg'); }
 async function shareMvpResult(channel = 'native') {
+  if (TEST_MODE) { toast('Condivisione MVP disattivata in modalità prova.'); return; }
   const url = mvpPublicUrl(), text = mvpShareCaption('result') + '\n\nSegui SANTA Live: ' + url, blob = await mvpResultBlob();
   const file = new File([blob], 'mvp-santalbino.jpg', { type: 'image/jpeg' });
   if (channel === 'facebook') { const popup = window.open('about:blank', '_blank'); await saveBlob(blob, 'mvp-santalbino.jpg'); if (popup) popup.location.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url); await copyText(text); toast('Grafica MVP salvata e testo copiato: allega l’immagine al post Facebook.'); return; }
