@@ -4333,9 +4333,10 @@ async function mvpResultBlob() { const winner = voteInfo().mv; if (!winner) thro
 async function saveMvpGraphic() { await saveBlob(await mvpResultBlob(), 'mvp-santalbino.jpg'); }
 async function shareMvpResult(channel = 'native') {
   if (TEST_MODE) { toast('Condivisione MVP disattivata in modalità prova.'); return; }
+  const popup = channel === 'facebook' ? window.open('about:blank', '_blank') : null;
   const url = mvpPublicUrl(), text = mvpShareCaption('result') + '\n\nSegui SANTA Live: ' + url, blob = await mvpResultBlob();
   const file = new File([blob], 'mvp-santalbino.jpg', { type: 'image/jpeg' });
-  if (channel === 'facebook') { const popup = window.open('about:blank', '_blank'); await saveBlob(blob, 'mvp-santalbino.jpg'); if (popup) popup.location.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url); await copyText(text); toast('Grafica MVP salvata e testo copiato: allega l’immagine al post Facebook.'); return; }
+  if (channel === 'facebook') { await saveBlob(blob, 'mvp-santalbino.jpg'); if (popup) popup.location.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url); await copyText(text); toast('Grafica MVP salvata e testo copiato: allega l’immagine al post Facebook.'); return; }
   if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'MVP · ASD Sant’Albino Terme', text, url }); return; } catch (error) { if (error?.name === 'AbortError') return; } }
   await saveBlob(blob, 'mvp-santalbino.jpg');
   if (navigator.share) { try { await navigator.share({ title: 'MVP · ASD Sant’Albino Terme', text, url }); return; } catch (error) { if (error?.name === 'AbortError') return; } }
