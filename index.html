@@ -3790,50 +3790,18 @@ function candidates() {
 
 
 function mvpPublicHtml() {
-  const vi = voteInfo();
-  const C = candidates();
-  const voted = (() => {
-    try {
-      return localStorage.getItem('santalbino-mvp-vote:' + mvpPollKey()) || '';
-    } catch (e) {
-      return '';
-    }
-  })();
-
-  if (vi.state === 'none') {
-    return `<div class="empty"><h3>Migliore in campo</h3>La votazione si apre al fischio finale, dopo la selezione dei quattro candidati da parte della regia.</div>`;
-  }
-  if (vi.state === 'unconfigured') {
-    return `<div class="empty"><h3>Votazione in preparazione</h3>La regia sta completando la selezione dei quattro candidati. Riprova tra poco.</div>`;
-  }
-
-  if (vi.state === 'open') {
-    return `<div class="mvp-box">
-      <h3>Vota il migliore in campo</h3>
-      <div class="muted">La votazione chiude tra</div>
-      <div class="count" id="mvpCount">${leftText(vi.end - Date.now())}</div>
-      ${voted
-        ? `<p class="small" style="color:var(--c-goal);font-weight:700">Hai già votato. Grazie per aver partecipato!</p>`
-        : `<p class="small muted">Scegli un giocatore. È possibile esprimere un solo voto per partita da questo dispositivo.</p>`}
-      ${C.length
-        ? ['home', 'away'].filter(side => C.some(c => c.side === side)).map(side => `<section class="mvp-team-group">
-            <h4 class="mvp-team-title">${esc(teamName(side))}</h4>
-            <div class="cands">${C.filter(c => c.side === side).map(c => `<div class="cand">
-              <span style="flex:1"><b>${esc(c.num)}</b> ${esc(c.name)}</span>
-              ${!voted ? `<button class="btn sm primary" data-vote-candidate="${esc(c.key)}">Vota</button>` : ''}
-            </div>`).join('')}</div>
-          </section>`).join('')
-        : '<p class="muted">Le formazioni non sono ancora disponibili.</p>'}
-      <p class="small muted">I risultati della votazione sono riservati alla società.</p>
-    </div>`;
-  }
-
-  return `<div class="mvp-box">
-    <h3>Votazione conclusa</h3>
-    <p class="muted">I risultati sono riservati alla società. Grazie a tutti per aver partecipato!</p>
-  </div>`;
+  const vi = voteInfo(), C = candidates();
+  const voted = (() => { try { return localStorage.getItem('santalbino-mvp-vote:' + mvpPollKey()) || ''; } catch (e) { return ''; } })();
+  if (vi.state === 'none') return `<div class="empty"><h3>Migliore in campo</h3>La votazione si apre al fischio finale, dopo la selezione dei quattro candidati da parte della regia.</div>`;
+  if (vi.state === 'unconfigured') return `<div class="empty"><h3>Votazione in preparazione</h3>La regia sta completando la selezione dei quattro candidati. Riprova tra poco.</div>`;
+  if (vi.state === 'open') return `<div class="mvp-box">
+    <h3>Vota il migliore in campo</h3><div class="muted">La votazione chiude tra</div><div class="count" id="mvpCount">${leftText(vi.end - Date.now())}</div>
+    ${voted ? `<p class="small" style="color:var(--c-goal);font-weight:700">Hai già votato. Grazie per aver partecipato!</p>` : `<p class="small muted">Scegli un giocatore. È possibile esprimere un solo voto per partita da questo dispositivo.</p>`}
+    ${C.length ? ['home','away'].filter(side => C.some(c => c.side === side)).map(side => `<section class="mvp-team-group"><h4 class="mvp-team-title">${esc(teamName(side))}</h4><div class="cands">${C.filter(c => c.side === side).map(c => `<div class="cand"><span style="flex:1"><b>${esc(c.num)}</b> ${esc(c.name)}</span>${!voted ? `<button class="btn sm primary" data-vote-candidate="${esc(c.key)}">Vota</button>` : ''}</div>`).join('')}</div></section>`).join('') : '<p class="muted">Le formazioni non sono ancora disponibili.</p>'}
+    <p class="small muted">I risultati della votazione sono riservati alla società.</p><div class="row2 stack"><button class="btn" data-a="shareMvpPoll" data-channel="native">Condividi votazione</button><button class="btn" data-a="shareMvpPoll" data-channel="facebook">Facebook</button></div></div>`;
+  if (vi.state === 'done' && vi.mv) return `<div class="mvp-box"><h3>Migliore in campo</h3><p><strong>${esc(vi.mv.player)}</strong> · ${esc(teamName(vi.mv.team))}</p><img id="mvpImg" class="mvp-img" alt="Grafica del migliore in campo"><p class="muted">Grazie a tutti per aver partecipato alla votazione!</p><div class="row2 stack"><button class="btn" data-a="shareMvpResult" data-channel="native">Condividi risultato</button><button class="btn" data-a="shareMvpResult" data-channel="facebook">Facebook</button></div></div>`;
+  return `<div class="mvp-box"><h3>Votazione conclusa</h3><p class="muted">Grazie a tutti per aver partecipato!</p></div>`;
 }
-
 
 async function fillMvpImg() { const el = $('#mvpImg'), vi = voteInfo(); if (el && vi.mv) el.src = await cardUrl(vi.mv); }
 let graphicId = null;
@@ -3891,6 +3859,33 @@ function proclaim() {
   const key = $('#m-win').value, side = key.split('|')[0], name = key.split('|').slice(1).join('|'), n = mvpVoteCounts[key] || S.mvp.votes[key] || 0;
   S.events = S.events.filter(e => e.type !== 'mvp');
   addEvent({ type: 'mvp', team: side, min: '', player: name, votes: n }, { post: true });
+}
+
+function mvpPublicUrl() {
+  return TEST_MODE ? 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/index.html?test=1&view=public' : (S.match.pollId ? 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/preview.html?match=' + encodeURIComponent(S.match.pollId) : 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/home.html');
+}
+function mvpShareCaption(kind) {
+  const match = teamName('home') + ' - ' + teamName('away');
+  if (kind === 'result') { const winner = voteInfo().mv; if (!winner) return ''; const votes = Number(winner.votes || 0); return ['🏆 MVP DELLA PARTITA', winner.player + ' · ' + teamName(winner.team), match, votes > 0 ? votes + (votes === 1 ? ' voto ricevuto' : ' voti ricevuti') : '', 'Complimenti al nostro migliore in campo!', '#SANTALive'].filter(Boolean).join('\n'); }
+  return ['🗳️ VOTA IL MIGLIORE IN CAMPO', match, 'La votazione è aperta: scegli il tuo MVP e fai sentire la tua voce!', '#SANTALive'].join('\n');
+}
+async function shareMvpPoll(channel = 'native') {
+  const url = mvpPublicUrl(), text = mvpShareCaption('poll') + '\n\nVota qui: ' + url;
+  if (channel === 'copy') { await copyText(text); return; }
+  if (channel === 'facebook') { window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener'); await copyText(text); toast('Link aperto su Facebook e testo copiato: incollalo nel post.'); return; }
+  if (navigator.share) { try { await navigator.share({ title: 'Vota il migliore in campo · SANTA Live', text, url }); } catch (error) { if (error?.name !== 'AbortError') window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); } }
+  else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+}
+async function mvpResultBlob() { const winner = voteInfo().mv; if (!winner) throw new Error('Il vincitore MVP non è ancora stato proclamato.'); beginSponsorGraphicForOutput(); const blob = await cardBlob(winner); if (!blob) throw new Error('Grafica MVP non disponibile.'); return blob; }
+async function saveMvpGraphic() { await saveBlob(await mvpResultBlob(), 'mvp-santalbino.jpg'); }
+async function shareMvpResult(channel = 'native') {
+  const url = mvpPublicUrl(), text = mvpShareCaption('result') + '\n\nSegui SANTA Live: ' + url, blob = await mvpResultBlob();
+  const file = new File([blob], 'mvp-santalbino.jpg', { type: 'image/jpeg' });
+  if (channel === 'facebook') { await saveBlob(blob, 'mvp-santalbino.jpg'); window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener'); await copyText(text); toast('Grafica MVP salvata e testo copiato: allega l’immagine al post Facebook.'); return; }
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'MVP · ASD Sant’Albino Terme', text, url }); return; } catch (error) { if (error?.name === 'AbortError') return; } }
+  await saveBlob(blob, 'mvp-santalbino.jpg');
+  if (navigator.share) { try { await navigator.share({ title: 'MVP · ASD Sant’Albino Terme', text, url }); return; } catch (error) { if (error?.name === 'AbortError') return; } }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); toast('Grafica MVP salvata: allegala al messaggio WhatsApp già pronto.');
 }
 
 /* ================= cronaca narrativa automatica ================= */
@@ -4693,6 +4688,9 @@ document.addEventListener('click', async e => {
     case 'rmevimg': L.evImg[a.dataset.k] = ''; L.evImgRaw[a.dataset.k] = false; saveL(); commit(true); renderMain(); break;
     case 'savemvp': S.mvp.ourOnly = $('#m-our').checked; commit(true); toast('Impostazioni MVP salvate'); break;
     case 'refreshvotes': await refreshMvpVotes(); toast('Conteggio voti aggiornato'); break;
+    case 'shareMvpPoll': await shareMvpPoll(a.dataset.channel || 'native'); break;
+    case 'shareMvpResult': await shareMvpResult(a.dataset.channel || 'native'); break;
+    case 'saveMvpGraphic': await saveMvpGraphic(); break;
     case 'saveChronicleDraft': { const value=$('#chronicleEditor')?.value.trim()||''; if(!value){toast('La bozza è vuota');break;} S.match.chronicleDraft=value; commit(true); toast('Bozza della cronaca salvata: non è pubblica'); break; }
     case 'regenerateChronicle': { const value=buildChronicleDraft(); const editor=$('#chronicleEditor'); if(editor)editor.value=value; S.match.chronicleDraft=value; commit(true); toast('Bozza rigenerata dagli eventi registrati'); break; }
     case 'publishChronicle': { const value=$('#chronicleEditor')?.value.trim()||''; if(!value){toast('Scrivi o genera prima la cronaca');break;} if(!confirm('Pubblicare questa cronaca sulla pagina pubblica SANTA Live?'))break; S.match.chronicleDraft=value; S.match.chroniclePublished=value; S.match.chroniclePublishedAt=new Date().toISOString(); S.match.chronicleNeedsReview=false; commit(true); toast('Cronaca pubblicata sulla pagina live'); renderMain(); break; }
