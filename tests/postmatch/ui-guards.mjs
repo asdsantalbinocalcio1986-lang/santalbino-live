@@ -87,7 +87,7 @@ assert.match(source, /dlg\.addEventListener\('close', releaseMatchResultPreviewU
 assert.match(source, /displayMatchResultEdition\(edition\) \{\s*releaseMatchResultPreviewUrl\(\)/, 'Switching to a saved revision must release the generated preview object URL.');
 
 assert.match(source, /if \(button\?\.isConnected\) \{ button\.disabled = false; button\.textContent = 'Salva nuova bozza'; \}/, 'The save control must be re-enabled after a failed or recovered save attempt.');
-assert.match(source, /function mvpPublicUrl\(\)[\s\S]*?index\.html# mvp|index\.html#mvp/, 'MVP sharing must deep-link to the public MVP tab.');
+assert.match(source, /function mvpPublicUrl\(\)[\s\S]*?index\.html#mvp/, 'MVP sharing must deep-link to the public MVP tab.');
 assert.match(source, /function shareMvpPoll\(channel = 'native'\)[\s\S]*?facebook\.com\/sharer\/sharer\.php/, 'The regia must support sharing the open MVP poll to Facebook.');
 assert.match(source, /function shareMvpResult\(channel = 'native'\)[\s\S]*?window\.open\('about:blank'[\s\S]*?navigator\.canShare[\s\S]*?files: \[file\]/, 'The MVP result flow must prepare Facebook popup synchronously and share the generated graphic when supported.');
 assert.match(source, /data-a="shareMvpPoll"/, 'The regia must expose sharing controls while voting is open.');
