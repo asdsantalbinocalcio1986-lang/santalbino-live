@@ -87,9 +87,9 @@ assert.match(source, /dlg\.addEventListener\('close', releaseMatchResultPreviewU
 assert.match(source, /displayMatchResultEdition\(edition\) \{\s*releaseMatchResultPreviewUrl\(\)/, 'Switching to a saved revision must release the generated preview object URL.');
 
 assert.match(source, /if \(button\?\.isConnected\) \{ button\.disabled = false; button\.textContent = 'Salva nuova bozza'; \}/, 'The save control must be re-enabled after a failed or recovered save attempt.');
-assert.match(source, /function mvpPublicUrl\\(\\)[\\s\\S]*?preview\\.html\\?match=/, 'MVP sharing must deep-link to the public match preview.');
-assert.match(source, /function shareMvpPoll\\(channel = 'native'\\)[\\s\\S]*?facebook\\.com\\/sharer\\/sharer\\.php/, 'The regia must support sharing the open MVP poll to Facebook.');
-assert.match(source, /function shareMvpResult\\(channel = 'native'\\)[\\s\\S]*?navigator\\.canShare[\\s\\S]*?files: \\[file\\]/, 'The MVP result flow must share the generated graphic when supported.');
+assert.match(source, /function mvpPublicUrl\(\)[\s\S]*?preview\.html\?match=/, 'MVP sharing must deep-link to the public match preview.');
+assert.match(source, /function shareMvpPoll\(channel = 'native'\)[\s\S]*?facebook\.com\/sharer\/sharer\.php/, 'The regia must support sharing the open MVP poll to Facebook.');
+assert.match(source, /function shareMvpResult\(channel = 'native'\)[\s\S]*?navigator\.canShare[\s\S]*?files: \[file\]/, 'The MVP result flow must share the generated graphic when supported.');
 assert.match(source, /data-a="shareMvpPoll"/, 'The regia must expose sharing controls while voting is open.');
 assert.match(source, /data-a="shareMvpResult"/, 'The regia must expose result-sharing controls after proclamation.');
 assert.match(publicSource, /data-a="shareMvpPoll"/, 'The public MVP panel must let supporters share the open vote.');
