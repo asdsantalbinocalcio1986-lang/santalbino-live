@@ -1655,7 +1655,7 @@ function convocatiRegiaHtml() {
 function rosterPlayerForSide(side, value) {
   const raw = String(value || '').trim();
   if (!raw) return null;
-  const normalize = value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('it').replace(/[^a-z0-9]/g, '');
+  const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it').replace(/[^a-z0-9]/g, '');
   const key = normalize(raw);
   return parseRoster(S.rosters?.[side] || '').find(player => {
     const name = String(player.name || '').trim();
