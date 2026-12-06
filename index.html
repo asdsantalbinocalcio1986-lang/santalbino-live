@@ -3862,7 +3862,7 @@ function proclaim() {
 }
 
 function mvpPublicUrl() {
-  return TEST_MODE ? 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/index.html?test=1&view=public' : (S.match.pollId ? 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/preview.html?match=' + encodeURIComponent(S.match.pollId) : 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/home.html');
+  return TEST_MODE ? 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/index.html?test=1&view=public#mvp' : 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/index.html#mvp';
 }
 function mvpShareCaption(kind) {
   const match = teamName('home') + ' - ' + teamName('away');
@@ -3881,7 +3881,7 @@ async function saveMvpGraphic() { await saveBlob(await mvpResultBlob(), 'mvp-san
 async function shareMvpResult(channel = 'native') {
   const url = mvpPublicUrl(), text = mvpShareCaption('result') + '\n\nSegui SANTA Live: ' + url, blob = await mvpResultBlob();
   const file = new File([blob], 'mvp-santalbino.jpg', { type: 'image/jpeg' });
-  if (channel === 'facebook') { await saveBlob(blob, 'mvp-santalbino.jpg'); window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener'); await copyText(text); toast('Grafica MVP salvata e testo copiato: allega l’immagine al post Facebook.'); return; }
+  if (channel === 'facebook') { const popup = window.open('about:blank', '_blank'); await saveBlob(blob, 'mvp-santalbino.jpg'); if (popup) popup.location.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url); await copyText(text); toast('Grafica MVP salvata e testo copiato: allega l’immagine al post Facebook.'); return; }
   if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'MVP · ASD Sant’Albino Terme', text, url }); return; } catch (error) { if (error?.name === 'AbortError') return; } }
   await saveBlob(blob, 'mvp-santalbino.jpg');
   if (navigator.share) { try { await navigator.share({ title: 'MVP · ASD Sant’Albino Terme', text, url }); return; } catch (error) { if (error?.name === 'AbortError') return; } }
@@ -4111,7 +4111,7 @@ function publicHtml() {
   // MVP visibile solo a partita conclusa; il Resoconto è stato rimosso
   // perché duplicava integralmente la scheda Statistiche.
   if (S.clock?.phase === 'ft' || voteInfo().state !== 'none') tabs.push(['mvp', 'MVP']);
-  const t = tabs.some(x => x[0] === L.tab) ? L.tab : 'cron';
+  const t = location.hash === '#mvp' ? 'mvp' : (tabs.some(x => x[0] === L.tab) ? L.tab : 'cron');
   const convocatiPanel = parseRoster(publicContent().convocati).length ? convocatiPublicHtml() : '';
   return convocatiPanel + `<nav class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${t === k}">${l}</button>`).join('')}</nav>` +
     (t === 'cron' ? timelineHtml() : t === 'form' ? lineupsHtml() : t === 'mvp' ? mvpPublicHtml() : t === 'standings' ? standingsHtml() : t === 'archive' ? archiveHtml() : t === 'archiveForms' ? archivedFormationsHtml() : t === 'season' ? seasonalStatsHtml() : t === 'rosa' ? playerStatsHtml(false) : t === 'scorers' ? archiveScorersHtml() : statsHtml());
@@ -4527,7 +4527,7 @@ function tickClock() {
 document.addEventListener('click', async e => {
   const t = e.target;
   const voteBtn = t.closest('[data-vote-candidate]'); if (voteBtn) { await castMvpVote(voteBtn.dataset.voteCandidate); return; }
-  const tab = t.closest('[data-tab]'); if (tab) { recordSection('tab', tab.dataset.tab); L.tab = tab.dataset.tab; saveL(); renderMain(); if (['archive','season','scorers','archiveForms','rosa'].includes(L.tab)) void loadMatchArchive(true); return; }
+  const tab = t.closest('[data-tab]'); if (tab) { recordSection('tab', tab.dataset.tab); L.tab = tab.dataset.tab; if (location.hash === '#mvp') history.replaceState(null, '', location.pathname + location.search); saveL(); renderMain(); if (['archive','season','scorers','archiveForms','rosa'].includes(L.tab)) void loadMatchArchive(true); return; }
   const seasonBtn = t.closest('[data-season]'); if (seasonBtn) { L.season = seasonBtn.dataset.season; saveL(); renderMain(); return; }
   const archiveSeasonBtn = t.closest('[data-archive-season]'); if (archiveSeasonBtn) { L.archiveFormationSeason = archiveSeasonBtn.dataset.archiveSeason; L.archiveFormationId = ''; saveL(); renderMain(); return; }
   const archiveMatchBtn = t.closest('[data-archive-match]'); if (archiveMatchBtn) { L.archiveFormationId = archiveMatchBtn.dataset.archiveMatch; saveL(); renderMain(); return; }
