@@ -72,8 +72,11 @@ assert.match(source, /function rosterPlayerLabel\(side, value\)[\s\S]*?player\.n
 assert.match(source, /case 'sub': return \{ title: 'Sostituzione'[\s\S]*?rosterPlayerLabel\(e\.team, e\.inn\)[\s\S]*?rosterPlayerLabel\(e\.team, e\.out\)/, 'The live event timeline must show number and name for both substitution players.');
 assert.match(source, /case 'sub': x = `🔄 \$\{m\}SOSTITUZIONE[\s\S]*?rosterPlayerLabel\(ev\.team, ev\.inn\)[\s\S]*?rosterPlayerLabel\(ev\.team, ev\.out\)/, 'Shared event text must show number and name for both substitution players.');
 assert.match(source, /cambio in campo:[\s\S]{0,180}rosterPlayerLabel\(ev\.team, ev\.inn\)[\s\S]{0,180}rosterPlayerLabel\(ev\.team, ev\.out\)/, 'The journalistic match report must show number and name for both substitution players.');
-assert.match(source, /const scoringSide = e => e\.kind === 'autogol' \? other\(e\.team\) : e\.team/, 'Own goals must be attributed to the opposing scoring side.');
-assert.match(source, /const goalsBySide = \{[\s\S]*?scoringSide\(e\)==='home'[\s\S]*?scoringSide\(e\)==='away'/, 'MATCH RESULT must group scorers by the effective scoring side, not by graphic position.');
+assert.match(source, /const scoringSide = e => e\.kind === 'autogol' \? other\(e\.team\) : e\.team/, 'Own goals must still be credited to the opposing scoring side.');
+assert.match(source, /const goalPlayerSide = e => \['home', 'away'\]\.includes\(e\.team\) \? e\.team : scoringSide\(e\)/, 'The scorer position must use the player team, independently from the side credited with the goal.');
+assert.match(source, /const goalsBySide = \{[\s\S]*?goalPlayerSide\(e\)==='home'[\s\S]*?goalPlayerSide\(e\)==='away'/, 'MATCH RESULT must group scorers by the player team, not by event chronology or scoring credit.');
+assert.match(source, /const byPlayerSide=\{home:goals\.filter\(g=>goalPlayerSide\(g\)==='home'\),away:goals\.filter\(g=>goalPlayerSide\(g\)==='away'\)\}/, 'HALF TIME and FULL TIME must place each scorer in the column for the player team.');
+assert.match(source, /Autogol · rete per \$\{teamName\(scoringSide\(e\)\)\}/, 'An own-goal scorer must remain under their team while the graphic identifies the team receiving the goal.');
 
 
 assert.match(source, /\.eq\('graphic_path', uploadedPath\)\s*\.maybeSingle\(\)/, 'Ambiguous RPC failures must verify whether the uploaded graphic is already referenced before cleanup.');
@@ -84,3 +87,11 @@ assert.match(source, /dlg\.addEventListener\('close', releaseMatchResultPreviewU
 assert.match(source, /displayMatchResultEdition\(edition\) \{\s*releaseMatchResultPreviewUrl\(\)/, 'Switching to a saved revision must release the generated preview object URL.');
 
 assert.match(source, /if \(button\?\.isConnected\) \{ button\.disabled = false; button\.textContent = 'Salva nuova bozza'; \}/, 'The save control must be re-enabled after a failed or recovered save attempt.');
+assert.match(source, /function mvpPublicUrl\(\)[\s\S]*?index\.html#mvp/, 'MVP sharing must deep-link to the public MVP tab.');
+assert.match(source, /function shareMvpPoll\(channel = 'native'\)[\s\S]*?facebook\.com\/sharer\/sharer\.php/, 'The regia must support sharing the open MVP poll to Facebook.');
+assert.match(source, /async function shareMvpPoll\(channel = 'native'\)[\s\S]*?if \(TEST_MODE\) \{ toast\('Condivisione MVP disattivata in modalità prova\.'/, 'MVP sharing must remain disabled in test mode.');
+assert.match(source, /function shareMvpResult\(channel = 'native'\)[\s\S]*?const popup = channel === 'facebook' \? window\.open\('about:blank'[\s\S]*?blob = await mvpResultBlob\(\)[\s\S]*?navigator\.canShare[\s\S]*?files: \[file\]/, 'The MVP result flow must open Facebook synchronously before rendering and share the generated graphic when supported.');
+assert.match(source, /data-a="shareMvpPoll"/, 'The regia must expose sharing controls while voting is open.');
+assert.match(source, /data-a="shareMvpResult"/, 'The regia must expose result-sharing controls after proclamation.');
+assert.match(publicSource, /data-a="shareMvpPoll"/, 'The public MVP panel must let supporters share the open vote.');
+assert.match(publicSource, /data-a="shareMvpResult"/, 'The public MVP panel must let supporters share the proclaimed winner.');
