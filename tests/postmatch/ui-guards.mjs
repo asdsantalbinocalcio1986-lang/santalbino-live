@@ -72,8 +72,11 @@ assert.match(source, /function rosterPlayerLabel\(side, value\)[\s\S]*?player\.n
 assert.match(source, /case 'sub': return \{ title: 'Sostituzione'[\s\S]*?rosterPlayerLabel\(e\.team, e\.inn\)[\s\S]*?rosterPlayerLabel\(e\.team, e\.out\)/, 'The live event timeline must show number and name for both substitution players.');
 assert.match(source, /case 'sub': x = `🔄 \$\{m\}SOSTITUZIONE[\s\S]*?rosterPlayerLabel\(ev\.team, ev\.inn\)[\s\S]*?rosterPlayerLabel\(ev\.team, ev\.out\)/, 'Shared event text must show number and name for both substitution players.');
 assert.match(source, /cambio in campo:[\s\S]{0,180}rosterPlayerLabel\(ev\.team, ev\.inn\)[\s\S]{0,180}rosterPlayerLabel\(ev\.team, ev\.out\)/, 'The journalistic match report must show number and name for both substitution players.');
-assert.match(source, /const scoringSide = e => e\.kind === 'autogol' \? other\(e\.team\) : e\.team/, 'Own goals must be attributed to the opposing scoring side.');
-assert.match(source, /const goalsBySide = \{[\s\S]*?scoringSide\(e\)==='home'[\s\S]*?scoringSide\(e\)==='away'/, 'MATCH RESULT must group scorers by the effective scoring side, not by graphic position.');
+assert.match(source, /const scoringSide = e => e\.kind === 'autogol' \? other\(e\.team\) : e\.team/, 'Own goals must still be credited to the opposing scoring side.');
+assert.match(source, /const goalPlayerSide = e => \['home', 'away'\]\.includes\(e\.team\) \? e\.team : scoringSide\(e\)/, 'The scorer position must use the player team, independently from the side credited with the goal.');
+assert.match(source, /const goalsBySide = \{[\s\S]*?goalPlayerSide\(e\)==='home'[\s\S]*?goalPlayerSide\(e\)==='away'/, 'MATCH RESULT must group scorers by the player team, not by event chronology or scoring credit.');
+assert.match(source, /const byPlayerSide=\{home:goals\.filter\(g=>goalPlayerSide\(g\)==='home'\),away:goals\.filter\(g=>goalPlayerSide\(g\)==='away'\)\}/, 'HALF TIME and FULL TIME must place each scorer in the column for the player team.');
+assert.match(source, /Autogol · rete per \$\{teamName\(scoringSide\(e\)\)\}/, 'An own-goal scorer must remain under their team while the graphic identifies the team receiving the goal.');
 
 
 assert.match(source, /\.eq\('graphic_path', uploadedPath\)\s*\.maybeSingle\(\)/, 'Ambiguous RPC failures must verify whether the uploaded graphic is already referenced before cleanup.');
