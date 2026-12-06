@@ -4291,8 +4291,10 @@ function mvpRegiaHtml() {
     <button class="btn primary block" data-a="savemvp" ${locked ? 'disabled' : ''}>Salva i quattro candidati</button>
     <p class="small muted">${st}</p>
     <button class="btn block" data-a="refreshvotes">Aggiorna conteggio voti</button>
+    ${vi.state === "open" ? `<div class="card"><h3>Condividi la votazione</h3><p class="small muted">Invia il collegamento diretto alla scheda MVP della partita.</p><div class="row2 stack"><button class="btn" data-a="shareMvpPoll" data-channel="native">Condividi</button><button class="btn" data-a="shareMvpPoll" data-channel="facebook">Facebook</button><button class="btn" data-a="shareMvpPoll" data-channel="copy">Copia testo e link</button></div></div>` : ""}
     <p class="small muted">Il pubblico potrà votare un solo candidato, una volta per partita e per identificativo browser.</p></div>
   <div class="card"><h2>Voti ricevuti</h2>${C.length ? `${sorted.map(c => `<div class="vrow\"><span>${esc(c.num)} ${esc(c.name)} <span class="muted small">· ${esc(teamName(c.side))}</span></span><b>${tally(c.key)}</b></div>`).join('')}` : '<p class="muted" style="margin:0">Inserisci prima le formazioni: i candidati vengono da lì.</p>'}</div>
+  ${vi.state === "done" && vi.mv ? `<div class="card"><h2>Condividi il risultato MVP</h2><img id="mvpImg" class="mvp-img" alt="Grafica del migliore in campo"><p class="small muted">La grafica viene generata con il modello MVP già configurato. La pubblicazione resta manuale.</p><div class="row2 stack"><button class="btn" data-a="saveMvpGraphic">Scarica grafica</button><button class="btn primary" data-a="shareMvpResult" data-channel="native">Condividi immagine e testo</button><button class="btn" data-a="shareMvpResult" data-channel="facebook">Facebook</button></div></div>` : ""}
   <div class="card"><h2>Immagine MVP</h2><p class="small muted" style="margin-top:0">Sfondo della grafica del migliore in campo. Compaiono nome, logo della squadra e voti.</p>
     ${S.mvp.tpl ? `<img class="thumb" style="max-height:120px" src="${S.mvp.tpl}" alt="Sfondo MVP">` : ''}
     <div class="row2 stack"><label class="btn sm" style="cursor:pointer">${S.mvp.tpl ? 'Cambia immagine' : 'Carica immagine'}<input type="file" accept="image/*" data-mvptpl hidden></label>${S.mvp.tpl ? '<button class="btn sm danger" data-a="rmmvptpl">Togli</button>' : ''}</div>
@@ -4309,6 +4311,33 @@ function proclaim() {
   const key = $('#m-win').value, side = key.split('|')[0], name = key.split('|').slice(1).join('|'), n = mvpVoteCounts[key] || S.mvp.votes[key] || 0;
   S.events = S.events.filter(e => e.type !== 'mvp');
   addEvent({ type: 'mvp', team: side, min: '', player: name, votes: n }, { post: true });
+}
+
+function mvpPublicUrl() {
+  return TEST_MODE ? 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/index.html?test=1&view=public' : (S.match.pollId ? 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/preview.html?match=' + encodeURIComponent(S.match.pollId) : 'https://asdsantalbinocalcio1986-lang.github.io/santalbino-live/home.html');
+}
+function mvpShareCaption(kind) {
+  const match = teamName('home') + ' - ' + teamName('away');
+  if (kind === 'result') { const winner = voteInfo().mv; if (!winner) return ''; const votes = Number(winner.votes || 0); return ['🏆 MVP DELLA PARTITA', winner.player + ' · ' + teamName(winner.team), match, votes > 0 ? votes + (votes === 1 ? ' voto ricevuto' : ' voti ricevuti') : '', 'Complimenti al nostro migliore in campo!', '#SANTALive'].filter(Boolean).join('\n'); }
+  return ['🗳️ VOTA IL MIGLIORE IN CAMPO', match, 'La votazione è aperta: scegli il tuo MVP e fai sentire la tua voce!', '#SANTALive'].join('\n');
+}
+async function shareMvpPoll(channel = 'native') {
+  const url = mvpPublicUrl(), text = mvpShareCaption('poll') + '\n\nVota qui: ' + url;
+  if (channel === 'copy') { await copyText(text); return; }
+  if (channel === 'facebook') { window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener'); await copyText(text); toast('Link aperto su Facebook e testo copiato: incollalo nel post.'); return; }
+  if (navigator.share) { try { await navigator.share({ title: 'Vota il migliore in campo · SANTA Live', text, url }); } catch (error) { if (error?.name !== 'AbortError') window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); } }
+  else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+}
+async function mvpResultBlob() { const winner = voteInfo().mv; if (!winner) throw new Error('Il vincitore MVP non è ancora stato proclamato.'); beginSponsorGraphicForOutput(); const blob = await cardBlob(winner); if (!blob) throw new Error('Grafica MVP non disponibile.'); return blob; }
+async function saveMvpGraphic() { await saveBlob(await mvpResultBlob(), 'mvp-santalbino.jpg'); }
+async function shareMvpResult(channel = 'native') {
+  const url = mvpPublicUrl(), text = mvpShareCaption('result') + '\n\nSegui SANTA Live: ' + url, blob = await mvpResultBlob();
+  const file = new File([blob], 'mvp-santalbino.jpg', { type: 'image/jpeg' });
+  if (channel === 'facebook') { await saveBlob(blob, 'mvp-santalbino.jpg'); window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener'); await copyText(text); toast('Grafica MVP salvata e testo copiato: allega l’immagine al post Facebook.'); return; }
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'MVP · ASD Sant’Albino Terme', text, url }); return; } catch (error) { if (error?.name === 'AbortError') return; } }
+  await saveBlob(blob, 'mvp-santalbino.jpg');
+  if (navigator.share) { try { await navigator.share({ title: 'MVP · ASD Sant’Albino Terme', text, url }); return; } catch (error) { if (error?.name === 'AbortError') return; } }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); toast('Grafica MVP salvata: allegala al messaggio WhatsApp già pronto.');
 }
 
 /* ================= resoconto automatico di fine partita ================= */
@@ -5936,6 +5965,9 @@ document.addEventListener('click', async e => {
       commit(true); renderMain(); toast('I quattro candidati MVP sono stati salvati'); break;
     }
     case 'refreshvotes': await refreshMvpVotes(); toast('Conteggio voti aggiornato'); break;
+    case 'shareMvpPoll': await shareMvpPoll(a.dataset.channel || 'native'); break;
+    case 'shareMvpResult': await shareMvpResult(a.dataset.channel || 'native'); break;
+    case 'saveMvpGraphic': await saveMvpGraphic(); break;
     case 'copyreport': await copyText(buildMatchReport()); break;
     case 'savevotes': { const v = {}; $$('[data-vote]').forEach(i => { const n = parseInt(i.value, 10); if (n > 0) v[i.dataset.vote] = n; }); S.mvp.votes = v; commit(true); toast('Voti salvati'); break; }
     case 'rmmvptpl': S.mvp.tpl = ''; S.mvp.raw = false; commit(true); renderMain(); break;
