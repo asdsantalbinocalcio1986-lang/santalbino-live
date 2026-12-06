@@ -1734,13 +1734,26 @@ function rosterPlayerLabel(side, value) {
   );
   return player ? (player.num ? player.num + ' ' : '') + player.name : name;
 }
+function rosterPlayerForSide(side, value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  const normalize = value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('it').replace(/[^a-z0-9]/g, '');
+  const key = normalize(raw);
+  return parseRoster(S.rosters?.[side] || '').find(player => {
+    const name = String(player.name || '').trim();
+    const number = String(player.num || '').trim();
+    return [name, number ? number + ' ' + name : '', number]
+      .filter(Boolean).some(candidate => normalize(candidate) === key);
+  }) || null;
+}
+function inferGoalTeam(value, fallback) {
+  const matches = ['home', 'away'].filter(side => !!rosterPlayerForSide(side, value));
+  return matches.length === 1 ? matches[0] : fallback;
+}
 function resolvePlayer(side, str) {
-  str = (str || '').trim();
-  const players = parseRoster(S.rosters?.[side] || '');
-  const player = players.find(p =>
-    (p.num && p.num === str) || sameName(p.name, str) || sameName((p.num ? p.num + ' ' : '') + p.name, str)
-  );
-  return player ? player.name : str;
+  const value = String(str || '').trim();
+  const player = rosterPlayerForSide(side, value);
+  return player ? player.name : value;
 }
 function lineupText(side) {
   const pl = parseRoster(S.rosters[side]);
@@ -5562,7 +5575,10 @@ function substitutionError(ev, excludeId) {
   return '';
 }
 function draftEvent() {
-  const d = draft, t = d.team;
+  const d = draft;
+  // Per i gol, la distinta prevale sulla squadra predefinita: se il marcatore
+  // compare in una sola rosa, l'evento viene associato automaticamente a quella.
+  const t = d.type === 'goal' ? inferGoalTeam(d.player, d.team) : d.team;
   return { _img: d.img || '', _raw: !!d.raw, type: d.type, team: t, kind: d.kind, min: String(d.min || '').trim() || (editingEventId ? '' : curMinute()), player: resolvePlayer(t, d.player), assist: resolvePlayer(t, d.assist), out: resolvePlayer(t, d.out), inn: resolvePlayer(t, d.inn), possibleSubs: String(d.possibleSubs || '').trim(), note: String(d.note || '').trim(), shotZone: d.shotZone || '', freeKickZone: d.freeKickZone || '', cornerSide: d.cornerSide || '', foulInArea: !!d.foulInArea, handball: !!d.handball };
 }
 function renderSheet() {
@@ -5601,7 +5617,7 @@ function renderSheet() {
     <div class="row2 stack"><label class="btn sm" style="cursor:pointer">${d.img ? 'Cambia immagine' : 'Scegli immagine'}<input type="file" accept="image/*" data-evimg-one hidden></label>${d.img ? '<button type="button" class="btn sm danger" data-evimg-one-rm>Togli</button>' : ''}</div>
     ${d.img ? `<label class="check" style="margin-top:8px"><input type="checkbox" data-d-raw ${d.raw ? 'checked' : ''}> Usa solo questa immagine, senza dati sopra</label>` : '<span class="small muted">Altrimenti si usa l’immagine del tipo di evento o quella automatica.</span>'}</div>` : '';
   $('#sheet').innerHTML = `<form id="sheetForm" novalidate><div class="sheethead"><h2>${editingEventId ? 'Modifica evento' : esc(({ goal: 'Gol', foul: 'Fallo', yellow: 'Cartellino giallo', red: 'Cartellino rosso', sub: 'Sostituzione', save: 'Parata', miss: 'Occasione', shot: 'Tiro', crossbar: 'Traversa', corner: 'Calcio d’angolo', freekick: 'Calcio di punizione', injury: 'Infortunio', note: 'Nota libera' })[d.type] || PHASE_EV[d.type] || 'Evento')}</h2><button type="button" class="btn sm" id="sheetClose">Chiudi</button></div>
-    ${teamSeg}${fields}${imgBox}<label class="f" style="max-width:180px"><span>Minuto</span><input type="text" inputmode="numeric" data-d="min" value="${esc(d.min)}" placeholder="auto ${esc(curMinute() || '–')}"></label>
+    ${teamSeg}${fields}${imgBox}${['home','away'].map(side => `<datalist id="dl-${side}">${parseRoster(S.rosters?.[side] || '').map(player => `<option value="${esc((player.num ? player.num + ' ' : '') + player.name)}"></option>`).join('')}</datalist>`).join('')}<label class="f" style="max-width:180px"><span>Minuto</span><input type="text" inputmode="numeric" data-d="min" value="${esc(d.min)}" placeholder="auto ${esc(curMinute() || '–')}"></label>
     ${editingEventId ? '' : '<label class="f"><span>Testo del post Facebook (modificabile)</span><textarea id="fText" rows="5"></textarea></label>'}
     <button type="button" class="btn primary block" data-sub="go">${editingEventId ? 'Salva modifiche evento' : 'Registra evento'}</button></form>`;
   // L'anteprima Facebook appartiene solo alla creazione di un nuovo evento.
@@ -6041,7 +6057,17 @@ document.addEventListener('input', e => {
   if (e.target.matches('[data-convocati]')) { const preview = $('[data-convocati-preview]'); if (preview) preview.value = buildConvocatiText(); return; }
   if (e.target.closest('#sheet')) {
     if (e.target.id === 'fText') { textManual = true; return; }
-    const k = e.target.dataset.d; if (!k) return; draft[k] = e.target.value; if (k === 'kind') renderSheet(); else refreshPreview();
+    const k = e.target.dataset.d; if (!k) return; draft[k] = e.target.value;
+    if (k === 'player' && draft.type === 'goal') {
+      const inferred = inferGoalTeam(draft.player, draft.team);
+      if (inferred !== draft.team) {
+        draft.team = inferred;
+        $('#sheet')?.querySelectorAll('[data-team]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.team === inferred)));
+        e.target.setAttribute('list', 'dl-' + inferred);
+        $('#sheet')?.querySelector('[data-d="assist"]')?.setAttribute('list', 'dl-' + inferred);
+      }
+    }
+    if (k === 'kind') renderSheet(); else refreshPreview();
   }
 });
 document.addEventListener('change', async e => {
