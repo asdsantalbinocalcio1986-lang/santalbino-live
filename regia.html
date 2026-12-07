@@ -1377,6 +1377,7 @@ const defaults = () => ({
   rev: 0,
   publication: { published: null, pending: null, publishedAt: '' },
   socialPublishing: { enabled: false, facebook: true, instagram: true, ready: false, publishingEnabled: false },
+  club: { standingsUrl: '' },
   match: { home: "ASD Sant'Albino Terme", away: '', comp: 'Terza Categoria Toscana · Girone A', venue: '', date: '', time: '', ourSide: 'home', hashtag: '#SANTALive', standingsUrl: '', attackDirectionFirst: '', attackDirectionCurrent: '' },
   logos: { home: '', away: '' },
   rosters: { home: '', away: '' },
@@ -1398,7 +1399,21 @@ function testDefaults() {
 let S = (() => {
   let raw = {}; try { raw = JSON.parse($('#app-state').textContent) || {}; } catch (e) {}
   const d = defaults();
-  return Object.assign(d, raw, { match: Object.assign(d.match, raw.match), logos: Object.assign(d.logos, raw.logos), rosters: Object.assign(d.rosters, raw.rosters), convocati: raw.convocati || '', clock: Object.assign(d.clock, raw.clock), mvp: Object.assign(d.mvp, raw.mvp), publication: Object.assign(d.publication, raw.publication || {}), socialPublishing: Object.assign(d.socialPublishing, raw.socialPublishing || {}), events: raw.events || [] });
+  return Object.assign(d, raw, {
+    club: Object.assign(d.club, raw.club || {}, {
+      // Migrazione compatibile: recupera il link già salvato nel vecchio campo partita.
+      standingsUrl: String(raw.club?.standingsUrl || raw.match?.standingsUrl || d.club.standingsUrl || '')
+    }),
+    match: Object.assign(d.match, raw.match),
+    logos: Object.assign(d.logos, raw.logos),
+    rosters: Object.assign(d.rosters, raw.rosters),
+    convocati: raw.convocati || '',
+    clock: Object.assign(d.clock, raw.clock),
+    mvp: Object.assign(d.mvp, raw.mvp),
+    publication: Object.assign(d.publication, raw.publication || {}),
+    socialPublishing: Object.assign(d.socialPublishing, raw.socialPublishing || {}),
+    events: raw.events || []
+  });
 })();
 S.publication = Object.assign({ published: null, pending: null, publishedAt: '' }, S.publication || {});
 
@@ -4916,7 +4931,7 @@ async function openMatchResult() {
 /* ================= vista pubblica ================= */
 
 function standingsHtml() {
-  const url = validExternalUrl(S.match.standingsUrl);
+  const url = validExternalUrl(S.club?.standingsUrl || S.match.standingsUrl);
 
   if (!url) {
     return '<div class="empty">Link alla classifica non ancora configurato.</div>';
@@ -4970,7 +4985,7 @@ function publicHtml() {
   tabs.push(['stat','Statistiche'],['season','Stagione']);
   if (!TEST_MODE) tabs.push(['rosa','Rosa']);
   tabs.push(['scorers','Marcatori'],['archive','Archivio'],['archiveForms','Storico']);
-  if (S.match.standingsUrl) tabs.push(['standings', 'Classifica']);
+  if (validExternalUrl(S.club?.standingsUrl || S.match.standingsUrl)) tabs.push(['standings', 'Classifica']);
   // La scheda MVP è disponibile solo a partita conclusa.
   if (S.clock?.phase === 'ft' || voteInfo().state !== 'none') tabs.push(['mvp', 'MVP']);
   const t = location.hash === '#mvp' ? 'mvp' : (tabs.some(x => x[0] === L.tab) ? L.tab : 'cron');
@@ -5517,8 +5532,11 @@ function settingsHtml() {
   return `<div class="card"><h2>Partita</h2>${I('s-home', 'Squadra di casa', m.home)}${I('s-away', 'Squadra ospite', m.away, 'Nome della squadra avversaria')}
     <label class="f"><span>La nostra squadra</span><select id="s-our"><option value="home" ${m.ourSide === 'home' ? 'selected' : ''}>Gioca in casa</option><option value="away" ${m.ourSide === 'away' ? 'selected' : ''}>Gioca in trasferta</option></select></label>
     ${I('s-comp', 'Campionato', m.comp)}${I('s-venue', 'Campo', m.venue, 'Es. Campo comunale')}${I('s-date', 'Data', m.date, '', 'date')}${I('s-time', 'Ora', m.time || '', '', 'time')}${I('s-tag', 'Hashtag nei post', m.hashtag, '#SantAlbinoTerme')}
-    ${I('s-standings', 'Link esterno alla classifica in tempo reale', m.standingsUrl || '', 'https://...') }<p class="small muted" style="margin-top:-5px">Il collegamento viene salvato online e resta disponibile nella pagina pubblica anche dopo l’azzeramento della partita. Puoi modificarlo o cancellarlo in qualsiasi momento.</p>
     <button class="btn primary block" data-a="savematch">Salva e aggiorna la pagina live</button></div>
+  <div class="card"><h2>Impostazioni del club</h2>
+    ${I('s-standings', 'Link permanente alla classifica', S.club?.standingsUrl || m.standingsUrl || '', 'https://...')}
+    <p class="small muted" style="margin-top:-5px">Questo collegamento è un'impostazione generale dell'ASD: viene condiviso da tutte le partite, resta visibile anche nell'archivio e non viene cancellato quando azzeri o crei una nuova gara. Per modificarlo o rimuoverlo, usa questo campo e salva.</p>
+  </div>
   <div class="card"><h2>Loghi</h2><p class="small muted" style="margin-top:0">Compaiono nella pagina live e nelle immagini degli eventi. Meglio un logo quadrato o con sfondo trasparente.</p>
     ${['home', 'away'].map(s => `<div class="f"><span>Logo ${esc(teamName(s))}</span>${S.logos[s] ? `<img class="thumb" style="max-height:90px;background:#fff;padding:4px" src="${S.logos[s]}" alt="Logo">` : ''}
       <div class="row2 stack"><label class="btn sm" style="cursor:pointer">${S.logos[s] ? 'Cambia logo' : 'Carica logo'}<input type="file" accept="image/*" data-logo="${s}" hidden></label>${S.logos[s] ? `<button class="btn sm danger" data-a="rmlogo" data-s="${s}">Togli logo</button>` : ''}</div></div>`).join('')}</div>
@@ -6040,9 +6058,11 @@ function resetMatch() {
   // Si conserva soltanto il logo del Sant'Albino, anche se nella gara precedente era sul lato ospiti.
   syncTeamLogoPositions();
   const clubLogo = S.teamLogos?.club || '';
+  const clubSettings = Object.assign({}, S.club || {});
   const previousRev = Number(S.rev || 0);
   try { localStorage.removeItem(DK); } catch (e) {}
   S = defaults();
+  S.club = Object.assign({}, S.club, clubSettings);
   S.rev = previousRev;
   S.match.pollId = uid();
   S.teamLogos = { club: clubLogo, opponent: '' };
@@ -6082,7 +6102,10 @@ function saveMatch() {
   S.match.date = $('#s-date').value;
   S.match.time = $('#s-time').value;
   S.match.hashtag = g('#s-tag');
-  S.match.standingsUrl = validExternalUrl(standings);
+  // La classifica appartiene al club, non alla singola partita.
+  S.club = Object.assign({}, S.club, { standingsUrl: validExternalUrl(standings) });
+  // Mantiene il vecchio campo per compatibilità con archivi e client precedenti.
+  S.match.standingsUrl = S.club.standingsUrl;
 
   commit(true);
   toast('Salvato: aggiorno la pagina live');
