@@ -1375,10 +1375,11 @@ const FALLBACK_RESET = ':root{color-scheme:light;padding-top:env(safe-area-inset
 const SCRIPT_END = '<' + '/script>';
 
 /* ================= stato pubblico (incorporato nella pagina) ================= */
+const DEFAULT_STANDINGS_URL = 'https://www.tuttocampo.it/WidgetV2/Classifica/55ced0b7-d0f2-47cc-807a-7629b56fc26e';
 const defaults = () => ({
   rev: 0,
   publication: { published: null, pending: null, publishedAt: '' },
-  match: { home: "ASD Sant'Albino Terme", away: '', comp: 'Terza Categoria Toscana · Girone A', venue: '', date: '', time: '', ourSide: 'home', hashtag: '#SANTALive', standingsUrl: '', attackDirectionFirst: '', attackDirectionCurrent: '', chronicleDraft: '', chroniclePublished: '', chroniclePublishedAt: '', chronicleNeedsReview: false },
+  match: { home: "ASD Sant'Albino Terme", away: '', comp: 'Terza Categoria Toscana · Girone A', venue: '', date: '', time: '', ourSide: 'home', hashtag: '#SANTALive', standingsUrl: DEFAULT_STANDINGS_URL, attackDirectionFirst: '', attackDirectionCurrent: '', chronicleDraft: '', chroniclePublished: '', chroniclePublishedAt: '', chronicleNeedsReview: false },
   logos: { home: '', away: '' },
   rosters: { home: '', away: '' },
   convocati: '',
@@ -1401,6 +1402,8 @@ let S = (() => {
   const d = defaults();
   return Object.assign(d, raw, { match: Object.assign(d.match, raw.match), logos: Object.assign(d.logos, raw.logos), rosters: Object.assign(d.rosters, raw.rosters), convocati: raw.convocati || '', clock: Object.assign(d.clock, raw.clock), mvp: Object.assign(d.mvp, raw.mvp), publication: Object.assign(d.publication, raw.publication || {}), events: raw.events || [] });
 })();
+// Migrazione: garantisce il widget Tuttocampo anche negli stati già salvati senza link.
+if (!validExternalUrl(S.match?.standingsUrl)) S.match.standingsUrl = DEFAULT_STANDINGS_URL;
 S.publication = Object.assign({ published: null, pending: null, publishedAt: '' }, S.publication || {});
 
 function normalizeTeamLogoBindings(state) {
