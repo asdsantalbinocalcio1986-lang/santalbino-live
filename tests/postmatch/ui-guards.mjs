@@ -22,6 +22,14 @@ assert.match(source, /txt !== String\(approved\.caption \|\| ''\)\.trim\(\)/,
   'The share action must reject unsaved caption edits');
 assert.match(source, /editedCaption !== String\(edition\.caption \|\| ''\)\.trim\(\)/,
   'Approval must reject a caption that differs from the saved revision');
+assert.match(source, /function normalizeSocialDrafts\(state\)[\s\S]*?state\.socialDrafts = Object\.assign\([\s\S]*?function ensureSocialDrafts\(\)[\s\S]*?normalizeSocialDrafts\(S\)/,
+  'Social drafts must be normalized after state replacement and tolerate missing, null, or malformed legacy values.');
+assert.match(source, /function convocatiRegiaHtml\(\) \{\s*const socialDrafts = ensureSocialDrafts\(\);/,
+  'Rendering the Match Day and convocati editor must restore the social-draft container before reading it.');
+assert.match(source, /case 'regenerateConvocatiText': \{ ensureSocialDrafts\(\)\.convocati = buildConvocatiText\(\);/,
+  'Regenerating the convocati text must initialize the draft container before assigning the generated text.');
+assert.match(source, /case 'regenerateMatchDayText': \{ ensureSocialDrafts\(\)\.matchDay = buildMatchDayText\(\);/,
+  'Regenerating the Match Day text must initialize the draft container before assigning the generated text.');
 assert.match(source, /if \(TEST_MODE\) \{ toast\('Condivisione esterna disattivata in modalità prova\.'\); break; \}/,
   'Test mode must not allow external sharing');
 assert.match(source, /matchResultEditor\.snapshot \|\| capturePostmatchSnapshot\(\)/,
