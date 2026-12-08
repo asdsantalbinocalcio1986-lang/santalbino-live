@@ -3913,8 +3913,8 @@ async function mvpPollPreviewBlob() {
   let clubSide = /sant.?albino/i.test(home) ? 'home' : /sant.?albino/i.test(away) ? 'away' : 'home';
   const logo = await loadGraphicImage(S.logos?.[clubSide] || '');
   if (logo) {
-    const maxW = 116, maxH = 116, scale = Math.min(maxW / logo.width, maxH / logo.height);
-    ctx.drawImage(logo, 600 - logo.width * scale / 2, 430 - logo.height * scale / 2, logo.width * scale, logo.height * scale);
+    const maxW = 82, maxH = 82, scale = Math.min(maxW / logo.width, maxH / logo.height);
+    ctx.drawImage(logo, 140 - logo.width * scale / 2, 105 - logo.height * scale / 2, logo.width * scale, logo.height * scale);
   }
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Creazione anteprima MVP non riuscita.')), 'image/jpeg', .94));
 }
