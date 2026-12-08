@@ -3872,13 +3872,83 @@ function mvpShareCaption(kind) {
   if (kind === 'result') { const winner = voteInfo().mv; if (!winner) return ''; const votes = Number(winner.votes || 0); return ['🏆 MVP DELLA PARTITA', winner.player + ' · ' + teamName(winner.team), match, votes > 0 ? votes + (votes === 1 ? ' voto ricevuto' : ' voti ricevuti') : '', 'Complimenti al nostro migliore in campo!', '#SANTALive'].filter(Boolean).join('\n'); }
   return ['🗳️ VOTA IL MIGLIORE IN CAMPO', match, 'La votazione è aperta: scegli il tuo MVP e fai sentire la tua voce!', '#SANTALive'].join('\n');
 }
+async function mvpPollPreviewBlob() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200; canvas.height = 630;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Impossibile creare l’anteprima MVP.');
+  const bg = ctx.createLinearGradient(0, 0, 1200, 630);
+  bg.addColorStop(0, '#123d27'); bg.addColorStop(.58, '#092719'); bg.addColorStop(1, '#06170f');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 1200, 630);
+  ctx.save();
+  ctx.globalAlpha = .12; ctx.strokeStyle = '#d9e7d8'; ctx.lineWidth = 3;
+  for (let x = 70; x <= 1130; x += 105) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 630); ctx.stroke(); }
+  ctx.strokeRect(70, 42, 1060, 546); ctx.beginPath(); ctx.moveTo(600, 42); ctx.lineTo(600, 588); ctx.stroke();
+  ctx.beginPath(); ctx.arc(600, 315, 105, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#d8e6b5'; ctx.fillRect(0, 0, 1200, 15);
+  ctx.fillStyle = '#d8e6b5'; ctx.fillRect(0, 615, 1200, 15);
+  ctx.fillStyle = 'rgba(0,0,0,.24)';
+  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(54, 48, 1092, 534, 28); ctx.fill(); }
+  else ctx.fillRect(54, 48, 1092, 534);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#d8e6b5'; ctx.font = '800 30px Arial, sans-serif';
+  ctx.fillText('ASD SANT’ALBINO TERME  ·  #SANTALive', 600, 105);
+  ctx.fillStyle = '#ffffff'; ctx.font = '900 76px Arial, sans-serif';
+  ctx.fillText('VOTA IL TUO MVP', 600, 220);
+  ctx.fillStyle = '#d8e6b5'; ctx.font = '600 31px Arial, sans-serif';
+  ctx.fillText('SCEGLI IL MIGLIORE IN CAMPO', 600, 284);
+  const home = teamName('home'), away = teamName('away');
+  ctx.fillStyle = '#ffffff'; ctx.font = '700 38px Arial, sans-serif';
+  const fit = (value, max) => {
+    let out = value || '';
+    while (ctx.measureText(out).width > max && out.length > 4) out = out.slice(0, -2) + '…';
+    return out;
+  };
+  ctx.fillText(fit(home, 440), 360, 390);
+  ctx.fillStyle = '#d8e6b5'; ctx.font = '800 40px Arial, sans-serif'; ctx.fillText('VS', 600, 390);
+  ctx.fillStyle = '#ffffff'; ctx.font = '700 38px Arial, sans-serif'; ctx.fillText(fit(away, 440), 840, 390);
+  ctx.fillStyle = '#d8e6b5'; ctx.font = '600 25px Arial, sans-serif';
+  ctx.fillText('LA TUA VOCE CONTA  ·  PARTECIPA ALLA VOTAZIONE', 600, 500);
+  let clubSide = /sant.?albino/i.test(home) ? 'home' : /sant.?albino/i.test(away) ? 'away' : 'home';
+  const logo = await loadGraphicImage(S.logos?.[clubSide] || '');
+  if (logo) {
+    const maxW = 82, maxH = 82, scale = Math.min(maxW / logo.width, maxH / logo.height);
+    ctx.drawImage(logo, 140 - logo.width * scale / 2, 105 - logo.height * scale / 2, logo.width * scale, logo.height * scale);
+  }
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Creazione anteprima MVP non riuscita.')), 'image/jpeg', .94));
+}
 async function shareMvpPoll(channel = 'native') {
   if (TEST_MODE) { toast('Condivisione MVP disattivata in modalità prova.'); return; }
   const url = mvpPublicUrl(), text = mvpShareCaption('poll') + '\n\nVota qui: ' + url;
   if (channel === 'copy') { await copyText(text); return; }
-  if (channel === 'facebook') { window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener'); await copyText(text); toast('Link aperto su Facebook e testo copiato: incollalo nel post.'); return; }
-  if (navigator.share) { try { await navigator.share({ title: 'Vota il migliore in campo · SANTA Live', text, url }); } catch (error) { if (error?.name !== 'AbortError') window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); } }
-  else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  const popup = channel === 'facebook' ? window.open('about:blank', '_blank') : null;
+  try {
+    const blob = await mvpPollPreviewBlob();
+    const file = new File([blob], 'vota-mvp-santalbino.jpg', { type: 'image/jpeg' });
+    if (channel === 'facebook') {
+      await saveBlob(blob, 'vota-mvp-santalbino.jpg');
+      if (popup) popup.location.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url);
+      await copyText(text);
+      toast('Anteprima MVP salvata e testo copiato: allega l’immagine al post Facebook.');
+      return;
+    }
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Vota il migliore in campo · SANTA Live', text, url }); return; }
+      catch (error) { if (error?.name === 'AbortError') return; }
+    }
+    await saveBlob(blob, 'vota-mvp-santalbino.jpg');
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Vota il migliore in campo · SANTA Live', text, url }); return; }
+      catch (error) { if (error?.name === 'AbortError') return; }
+    }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    toast('Anteprima MVP salvata: allegala al messaggio WhatsApp già pronto.');
+  } catch (error) {
+    if (popup) popup.close();
+    console.error('Anteprima condivisione MVP:', error);
+    toast(error?.message || 'Non è stato possibile creare l’anteprima MVP.');
+  }
 }
 async function mvpResultBlob() { const winner = voteInfo().mv; if (!winner) throw new Error('Il vincitore MVP non è ancora stato proclamato.'); beginSponsorGraphicForOutput(); const blob = await cardBlob(winner); if (!blob) throw new Error('Grafica MVP non disponibile.'); return blob; }
 async function saveMvpGraphic() { await saveBlob(await mvpResultBlob(), 'mvp-santalbino.jpg'); }
